@@ -1,10 +1,8 @@
 # reVCS-PortMaster
 
-[reVCS](https://github.com/Polarrrris/reVCS) (GTA: Vice City Stories, decompiled from the PS2 version) with its Vulkan renderer, packaged as a PortMaster port. Made for the R36S (Mali-G31, dArkOS).
+[reVCS](https://github.com/Polarrrris/reVCS) (GTA: Vice City Stories, decompiled from the PS2 version) with its Vulkan renderer, packaged as a PortMaster port. Played on the R36S (Mali-G31, dArkOS); other devices are untested.
 
 No game data is included. You need your own disc of the American PS2 version (SLUS-21590).
-
-**There is no release yet.** The program was tested on a PC and in an emulator, but not on a handheld so far. Until then, build it yourself.
 
 ## Requirements
 
@@ -13,14 +11,15 @@ No game data is included. You need your own disc of the American PS2 version (SL
 
 ## Install
 
-1. Build `reVCS` (below) and put it into `port/gtavcs/`.
-2. Copy the contents of `port/` into `roms/ports/`.
-3. Copy the files of your disc into `roms/ports/gtavcs/data/`. `MOVIES` can be left out.
-4. Start "Grand Theft Auto Vice City Stories" from Ports.
+1. Download `gtavcs.zip` from [Releases](../../releases) and unzip it into `roms/ports/`, or install it with PortMaster through the [PortMaster-Ports](https://github.com/Polarrrris/PortMaster-Ports) source.
+2. Copy the files of your disc into `roms/ports/gtavcs/data/`, so that `MAIN.SCM` is in that folder. `MOVIES` can be left out.
+3. Start "Grand Theft Auto Vice City Stories" from Ports.
 
 The game logic stays at 30 Hz and the frames in between are interpolated, up to the screen's refresh rate. The launcher uses the short shaders (`VCS_SIMPLE=1`). Every ten seconds the number of pictures a second is written to `gtavcs/log.txt`.
 
-`port/` has the port's files in the PortMaster repository layout. `gtavcs/licenses/` holds the licenses of the libraries built into the program.
+On the R36S the city runs at about 40 to 50 pictures a second; the graphics chip is the limit. `gtavcs/saves/settings.txt` is written at the first start; `highrate 0` there turns the interpolation off.
+
+`port/` has the port's files in the PortMaster repository layout. The program and the shaders compiled ahead are only in the release zip. `gtavcs/licenses/` holds the licenses of the libraries built into the program.
 
 ## Build from source
 
@@ -37,4 +36,6 @@ This uses Docker with a Debian 13 cross compiler.
 
 這是 [reVCS](https://github.com/Polarrrris/reVCS)（《GTA：Vice City Stories》PS2 版的反編譯專案）的 PortMaster 掌機包，為 R36S 製作。不含遊戲資料，請自備美版 PS2 光碟（SLUS-21590）。
 
-**目前還沒有發行檔**：程式已在電腦與模擬器上測試，但尚未在掌機上測過。在那之前請依上面的步驟自行建置，再把光碟檔案複製到 `roms/ports/gtavcs/data/`（`MOVIES` 可省略），最後從 Ports 啟動。
+**安裝**：從 [Releases](../../releases) 下載 `gtavcs.zip`，解壓縮到 `roms/ports/`（或透過 [PortMaster-Ports](https://github.com/Polarrrris/PortMaster-Ports) 來源用 PortMaster 安裝），再把光碟檔案複製到 `roms/ports/gtavcs/data/`（要看得到 `MAIN.SCM`，`MOVIES` 可省略），最後從 Ports 啟動。
+
+已在 R36S 上實際玩過，市區約每秒 40 到 50 張畫面；其他機型尚未測試。遊戲邏輯為每秒 30 次，中間的畫面由補幀產生；要關閉，把 `gtavcs/saves/settings.txt` 裡的 `highrate` 改成 `0`。

@@ -17,16 +17,19 @@
             "action"
         ],
         "image": {
-            "screenshot": "screenshot.jpg",
+            "screenshot": "gtavcs.screenshot.jpg",
             "cover": null,
             "thumbnail": null,
             "video": null
         },
         "rtr": false,
         "runtime": null,
-        "reqs": [],
+        "reqs": [
+            "vulkan"
+        ],
         "arch": [
             "aarch64"
-        ]
+        ],
+        "min_glibc": "2.38"
     }
 }
