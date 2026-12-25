@@ -19,7 +19,7 @@ If the card has no room for both, unpack the `.iso` on a computer instead (7-Zip
 
 The game logic stays at 30 Hz and the frames in between are interpolated, up to the screen's refresh rate. The launcher uses the short shaders (`VCS_SIMPLE=1`). Every ten seconds the number of pictures a second is written to `gtavcs/log.txt`.
 
-On the R36S the city runs at about 40 to 50 pictures a second; the graphics chip is the limit. `gtavcs/saves/settings.txt` is written at the first start; `highrate 0` there turns the interpolation off.
+On the R36S the city runs at about 40 to 50 pictures a second; the graphics chip is the limit. The pause menu has a page for this: Display, PS2 GRAPHICS. It turns the effects of the PS2 on and off (the glow costs the most) and sets the frame rate, the resolution and the shape of the screen; a frame rate of 30 turns the interpolation off. The settings are kept in `gtavcs/saves/settings.txt`.
 
 `port/` has the port's files in the PortMaster repository layout. The program and the shaders compiled ahead are only in the release zip. `gtavcs/licenses/` holds the licenses of the libraries built into the program.
 
@@ -38,6 +38,6 @@ This uses Docker with a Debian 13 cross compiler.
 
 這是 [reVCS](https://github.com/Polarrrris/reVCS)（《GTA：Vice City Stories》PS2 版的反編譯專案）的 PortMaster 掌機包，為 R36S 製作。不含遊戲資料，請自備美版 PS2 光碟（SLUS-21590）。
 
-**安裝**：從 [Releases](../../releases) 下載 `gtavcs.zip`，解壓縮到 `roms/ports/`（或透過 [PortMaster-Ports](https://github.com/Polarrrris/PortMaster-Ports) 來源用 PortMaster 安裝），再把光碟檔案複製到 `roms/ports/gtavcs/data/`（要看得到 `MAIN.SCM`，`MOVIES` 可省略），最後從 Ports 啟動。
+**安裝**：從 [Releases](../../releases) 下載 `gtavcs.zip`，解壓縮到 `roms/ports/`（或透過 [PortMaster-Ports](https://github.com/Polarrrris/PortMaster-Ports) 來源用 PortMaster 安裝），再把自己的美版光碟映像（`.iso` 或較小的 `.chd`，檔名不限）放進 `roms/ports/gtavcs/`，從 Ports 啟動。第一次啟動會從映像取出遊戲檔案，需要幾分鐘和另外 2.1 GB 空間，完成後可以刪掉映像。
 
-已在 R36S 上實際玩過，市區約每秒 40 到 50 張畫面；其他機型尚未測試。遊戲邏輯為每秒 30 次，中間的畫面由補幀產生；要關閉，把 `gtavcs/saves/settings.txt` 裡的 `highrate` 改成 `0`。
+已在 R36S 上實際玩過，市區約每秒 40 到 50 張畫面；其他機型尚未測試。遊戲邏輯為每秒 30 次，中間的畫面由補幀產生。暫停選單的 Display → PS2 GRAPHICS 可以開關 PS2 畫面效果（光暈最吃效能），並調整幀率、解析度與螢幕比例；幀率設成 30 就不補幀。設定存在 `gtavcs/saves/settings.txt`。

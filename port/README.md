@@ -13,4 +13,6 @@ If the card has no room for both, unpack the `.iso` on a computer instead (7-Zip
 
 If there is no room for the radio (`AUDIO/MUSIC`, 1.1 GB), it can be on another partition: put `AUDIO/MUSIC` into a folder there and write the path of that folder into `gtavcs/data2.txt`.
 
+The pause menu has a page for the picture (Display, PS2 GRAPHICS): effects of the PS2, frame rate, resolution, shape of the screen. Fewer effects give more pictures a second.
+
 Saves are in `gtavcs/saves/`, the log of the last start in `gtavcs/log.txt`.
