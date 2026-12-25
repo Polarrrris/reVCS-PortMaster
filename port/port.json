@@ -12,7 +12,7 @@
             "Polarrrris"
         ],
         "desc": "Vice City, 1984, two years before Tommy Vercetti: Vic Vance is thrown out of the army and builds up an empire of his own. The PS2 version, decompiled and running natively with a Vulkan renderer.",
-        "inst": "Copy all files of your own disc of the American PS2 version (SLUS-21590) to roms/ports/gtavcs/data, so that MAIN.SCM is in that folder. About 2 GB; the folder MOVIES can be left out.\n\nThe game needs a device with a Vulkan driver and glibc 2.38 or newer (dArkOS, for example).",
+        "inst": "Copy the image (.iso or .chd) of your own American PS2 disc (SLUS-21590) to roms/ports/gtavcs and start the game. The first start makes the game's files from it, which takes some minutes and needs 2.1 GB more; then the image can be deleted.\n\nThe game needs a device with a Vulkan driver and glibc 2.38 or newer (dArkOS, for example).",
         "genres": [
             "action"
         ],

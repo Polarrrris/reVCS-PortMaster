@@ -6,7 +6,10 @@ Thanks to the re3/reVC project, aap for librw, and the PortMaster team.
 
 ## Installation
 
-Copy all files of your own disc of the American PS2 version (SLUS-21590) into `ports/gtavcs/data/`, so that `MAIN.SCM` is in that folder. They take about 2 GB. The folder `MOVIES` can be left out, the movies aren't played.
+1. Copy the image of your own American PS2 disc (SLUS-21590) into `roms/ports/gtavcs/`: an `.iso` (4.1 GB) or a `.chd` (about 1.4 GB), with any file name.
+2. Start "Grand Theft Auto Vice City Stories" from Ports. The first start makes the game's files from the image, which takes some minutes and needs 2.1 GB more. Then the game starts, and you can delete the image.
+
+If the card has no room for both, unpack the `.iso` on a computer instead (7-Zip can) and copy its files into `gtavcs/data/`, so that `MAIN.SCM` is in that folder. `MOVIES` can be left out.
 
 If there is no room for the radio (`AUDIO/MUSIC`, 1.1 GB), it can be on another partition: put `AUDIO/MUSIC` into a folder there and write the path of that folder into `gtavcs/data2.txt`.
 

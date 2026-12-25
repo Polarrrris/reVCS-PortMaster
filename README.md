@@ -12,8 +12,10 @@ No game data is included. You need your own disc of the American PS2 version (SL
 ## Install
 
 1. Download `gtavcs.zip` from [Releases](../../releases) and unzip it into `roms/ports/`, or install it with PortMaster through the [PortMaster-Ports](https://github.com/Polarrrris/PortMaster-Ports) source.
-2. Copy the files of your disc into `roms/ports/gtavcs/data/`, so that `MAIN.SCM` is in that folder. `MOVIES` can be left out.
-3. Start "Grand Theft Auto Vice City Stories" from Ports.
+2. Copy the image of your own American PS2 disc (SLUS-21590) into `roms/ports/gtavcs/`: an `.iso` (4.1 GB) or a `.chd` (about 1.4 GB), with any file name.
+3. Start "Grand Theft Auto Vice City Stories" from Ports. The first start makes the game's files from the image, which takes some minutes and needs 2.1 GB more. Then the game starts, and you can delete the image.
+
+If the card has no room for both, unpack the `.iso` on a computer instead (7-Zip can) and copy its files into `gtavcs/data/`, so that `MAIN.SCM` is in that folder. `MOVIES` can be left out.
 
 The game logic stays at 30 Hz and the frames in between are interpolated, up to the screen's refresh rate. The launcher uses the short shaders (`VCS_SIMPLE=1`). Every ten seconds the number of pictures a second is written to `gtavcs/log.txt`.
 
