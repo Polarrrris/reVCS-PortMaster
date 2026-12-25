@@ -1,0 +1,32 @@
+{
+    "version": 2,
+    "name": "gtavcs.zip",
+    "items": [
+        "Grand Theft Auto Vice City Stories.sh",
+        "gtavcs/"
+    ],
+    "items_opt": null,
+    "attr": {
+        "title": "Grand Theft Auto Vice City Stories",
+        "porter": [
+            "Polarrrris"
+        ],
+        "desc": "Vice City, 1984, two years before Tommy Vercetti: Vic Vance is thrown out of the army and builds up an empire of his own. The PS2 version, decompiled and running natively with a Vulkan renderer.",
+        "inst": "Copy all files of your own disc of the American PS2 version (SLUS-21590) to roms/ports/gtavcs/data, so that MAIN.SCM is in that folder. About 2 GB; the folder MOVIES can be left out.\n\nThe game needs a device with a Vulkan driver and glibc 2.38 or newer (dArkOS, for example).",
+        "genres": [
+            "action"
+        ],
+        "image": {
+            "screenshot": "screenshot.jpg",
+            "cover": null,
+            "thumbnail": null,
+            "video": null
+        },
+        "rtr": false,
+        "runtime": null,
+        "reqs": [],
+        "arch": [
+            "aarch64"
+        ]
+    }
+}

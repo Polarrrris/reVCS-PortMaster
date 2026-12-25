@@ -1,0 +1,6 @@
+/port/gtavcs/reVCS
+/port/gtavcs/data/
+/port/gtavcs/saves/
+/port/gtavcs/vkcache/
+*.zip
+log*.txt
