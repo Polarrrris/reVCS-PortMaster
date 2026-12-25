@@ -1,0 +1,11 @@
+cmake
+g++
+gcc-14-plugin-dev
+libgmp-dev
+libmpc-dev
+libmpfr-dev
+libsdl2-dev
+libvulkan-dev
+ninja-build
+python3
+zlib1g-dev
