@@ -1,0 +1,2178 @@
+diff --git a/src/core/Cam.cpp b/src/core/Cam.cpp
+index a78debb..24ac0a1 100644
+--- a/src/core/Cam.cpp
++++ b/src/core/Cam.cpp
+@@ -17,6 +17,18 @@
+ #include "waterlevel.h"
+ #include "ZoneCull.h"
+ #include "preferences.h"
++#include "../extras/secondscreen.h"
++
++// Adds what a finger on the second screen has turned. True while one is there
++static bool
++TurnByTouch(float *beta, float *alpha, float scale)
++{
++	float b, a;
++	bool touched = CSecondScreen::TurnCamera(&b, &a);
++	*beta += b * scale;
++	*alpha += a * scale;
++	return touched;
++}
+ 
+ inline int32 ModelIndexOf(const CEntity *entity) { return entity->GetModelIndex(); }	// name ours
+ #define PLAYER (CWorld::Players[CWorld::PlayerInFocus].m_pPed)
+@@ -819,6 +831,7 @@ void CCam::Process_1stPerson(const CVector &cameraTarget, float targetOrientatio
+ 		AlphaInput *= FOV;
+ 		Beta += BetaInput;
+ 		Alpha += AlphaInput;
++		TurnByTouch(&Beta, &Alpha, FOV / 80.0f);
+ 		Beta = CGeneral::LimitRadianAngle(Beta);
+ 		if(Beta < 0.0f)
+ 			Beta += TWOPI;
+@@ -1269,6 +1282,7 @@ void CCam::Process_M16_1stPerson(const CVector &cameraTarget, float, float, floa
+ 		AlphaSpeed = Damping * AlphaSpeed + (1.0f - Damping) * AlphaInput * SpeedInput;
+ 		Beta += BetaSpeed;
+ 		Alpha += AlphaSpeed;
++		TurnByTouch(&Beta, &Alpha, FOV / 80.0f);
+ 
+ 		if(!isAttached){
+ 			Beta = CGeneral::LimitRadianAngle(Beta);
+@@ -1925,6 +1939,7 @@ void CCam::Process_AimWeapon(const CVector &cameraTarget, float, float, float)
+ 		AlphaSpeed = Damping * AlphaSpeed + (1.0f - Damping) * AlphaInput;
+ 		Beta += BetaSpeed;
+ 		Alpha += AlphaSpeed;
++		TurnByTouch(&Beta, &Alpha, FOV / 80.0f);
+ 	}
+ 
+ 	Beta = CGeneral::LimitRadianAngle(Beta);
+@@ -2342,6 +2357,9 @@ void CCam::Process_FollowPed_SA(const CVector &cameraTarget, float, float, float
+ 	LookLeftRight *= FOV;
+ 	LookUpDown *= FOV;
+ 	Damping = Pow(gFollowPedData[area].stickDamping, CTimer::GetTimeStep());
++	float TouchBeta = 0.0f, TouchAlpha = 0.0f;
++	if(TurnByTouch(&TouchBeta, &TouchAlpha, 1.0f))	// the finger holds the camera: it does not go behind the player
++		BetaInput = BetaSpeed = 0.0f;
+ 	BetaInput += LookLeftRight;
+ 	BetaMax = gFollowPedData[area].stickMaxSpeed;
+ 	if(BetaInput > BetaMax)
+@@ -2353,6 +2371,7 @@ void CCam::Process_FollowPed_SA(const CVector &cameraTarget, float, float, float
+ 		BetaSpeed = 0.0f;
+ 	if(!Using3rdPersonMouseCam())
+ 		Beta += BetaSpeed * CTimer::GetTimeStep();
++	Beta += TouchBeta;
+ 	Beta = CGeneral::LimitRadianAngle(Beta);
+ 	if(Beta < 0.0f)
+ 		Beta += TWOPI;
+@@ -2364,8 +2383,8 @@ void CCam::Process_FollowPed_SA(const CVector &cameraTarget, float, float, float
+ 		AlphaSpeed = -BetaMax;
+ 	if(Abs(AlphaSpeed) < 0.0001f)
+ 		AlphaSpeed = 0.0f;
+-	TargetAlpha += AlphaSpeed * CTimer::GetTimeStep();
+-	Alpha += Change;
++	TargetAlpha += AlphaSpeed * CTimer::GetTimeStep() + TouchAlpha;
++	Alpha += Change + TouchAlpha;
+ 	if(Alpha > AlphaMax){
+ 		Alpha = AlphaMax;
+ 		AlphaSpeed = 0.0f;
+@@ -2683,6 +2702,13 @@ void CCam::Process_FollowCar_SA(const CVector &cameraTarget, float, float, float
+ 	LookUpDown *= gFollowCarData[index].stickMult;
+ 	Damping = Pow(gFollowCarData[index].stickDamping, CTimer::GetTimeStep());
+ 	MaxSpeed = gFollowCarData[index].stickMaxSpeed;
++	float TouchBeta = 0.0f, TouchAlpha = 0.0f;
++	if(TurnByTouch(&TouchBeta, &TouchAlpha, 1.0f)){	// the finger holds the camera, as on foot
++		if(DirectionWasLooking != LOOKING_FORWARD || car->GetModelIndex() == MI_RHINO)
++			TouchBeta = TouchAlpha = 0.0f;
++		else
++			BetaInput = BetaSpeed = 0.0f;
++	}
+ 	BetaInput += LookLeftRight;
+ 	if(BetaInput > MaxSpeed)
+ 		BetaInput = MaxSpeed;
+@@ -2691,7 +2717,7 @@ void CCam::Process_FollowCar_SA(const CVector &cameraTarget, float, float, float
+ 	BetaSpeed = Damping * BetaSpeed + (1.0f - Damping) * BetaInput;
+ 	if(Abs(BetaSpeed) < FOLLOWCAR_BETA_EPS)
+ 		BetaSpeed = 0.0f;
+-	Beta += BetaSpeed * CTimer::GetTimeStep();
++	Beta += BetaSpeed * CTimer::GetTimeStep() + TouchBeta;
+ 	if(TheCamera.m_bJustCameOutOfGarage)
+ 		Beta = CGeneral::GetATanOfXY(Front.x, Front.y) + PI;
+ 	Beta = CGeneral::LimitRadianAngle(Beta);
+@@ -2716,8 +2742,8 @@ void CCam::Process_FollowCar_SA(const CVector &cameraTarget, float, float, float
+ 		AlphaSpeed = -MaxSpeed;
+ 	if(Abs(AlphaSpeed) < FOLLOWCAR_ALPHA_EPS)
+ 		AlphaSpeed = 0.0f;
+-	TargetAlpha += AlphaSpeed * CTimer::GetTimeStep();
+-	Alpha += Change;
++	TargetAlpha += AlphaSpeed * CTimer::GetTimeStep() + TouchAlpha;
++	Alpha += Change + TouchAlpha;
+ 	if(Alpha > AlphaMax){
+ 		Alpha = AlphaMax;
+ 		AlphaSpeed = 0.0f;
+diff --git a/src/core/Frontend.cpp b/src/core/Frontend.cpp
+index 5cc2104..6570532 100644
+--- a/src/core/Frontend.cpp
++++ b/src/core/Frontend.cpp
+@@ -29,6 +29,7 @@
+ #include "timer.h"
+ #include "world.h"
+ #include "worldstream.h"
++#include "../extras/secondscreen.h"
+ extern "C" int strcmp(const char *a, const char *b);
+ extern "C" int strcasecmp(const char *a, const char *b);
+ extern "C" char *strcpy(char *a, const char *b);
+@@ -222,8 +223,9 @@ void
+ cMenu::Process()
+ {
+ 	ProcessRequests();
++	const bool touched = CSecondScreen::TakePause();	// opens and closes like START
+ 	if((!TheCamera.m_WideScreenOn || gPlayerWasted) && !unk_68 && !gbControllerMessageShown &&
+-	   ((!(CPad::GetPad(0)->DisablePlayerControls & 0x200) && CPad::GetPad(0)->GetStartJustDown()) ||
++	   ((!(CPad::GetPad(0)->DisablePlayerControls & 0x200) && (touched || CPad::GetPad(0)->GetStartJustDown())) ||
+ 	    (CPad::GetPad(0)->GetTriangleJustUp() && m_bTabsHaveFocus && IsActive()) || gbOpenSaveMenu || m_bControllerMessage)){
+ 		if(!IsActive()){
+ 			m_bControllerMessage = false;
+diff --git a/src/core/Main.cpp b/src/core/Main.cpp
+index 00c27a4..4aa0d49 100644
+--- a/src/core/Main.cpp
++++ b/src/core/Main.cpp
+@@ -66,6 +66,7 @@
+ #ifdef LCS_LIBRW
+ #include "native.h"
+ #include "../extras/settings.h"
++#include "../extras/secondscreen.h"
+ #endif
+ 
+ // Functions of the platform code and of files that are not written, only what is called here
+@@ -881,6 +882,7 @@ bool GameCoreTick()
+ 		gInGameCore = false;
+ 		CCredits::Render();
+ 		gInGameCore = true;
++		CSecondScreen::bInGame = true;
+ 		DoRslStuffEndFrame(true);
+ 	}
+ 	if(gbStartNewGame){
+diff --git a/src/core/Radar.cpp b/src/core/Radar.cpp
+index e3db981..be54df7 100644
+--- a/src/core/Radar.cpp
++++ b/src/core/Radar.cpp
+@@ -54,6 +54,7 @@ static RslTexList *gNativeRadarTiles[4];	// made from gRadarTiles
+ #endif
+ RslTexture *GetFirstTexture(RslTexList *texList);
+ void RslTextureDestroyDispList(RslTexture *texture, void *data);
++extern int32 gHalfColours2D;	// DrawImmediate.cpp
+ extern RslTexture *gpCrossHairTex, *gpCrossHairTexFirstPerson;	// 6edd90, 6edd94
+ extern RslRGBA gCylinderMarkerColour, gCarBlipMarkerColour, gCarBlipMarkerColour2, gObjectBlipMarkerColour;	// 49a808, 49a810, 49a818, 49a820, names ours
+ 
+@@ -123,6 +124,9 @@ CSprite2d *pRadarSprites[] = {	// 4d3d88
+ inline CVector GetPosByValue(CEntity *e) { return e->GetPosition(); }
+ inline uint32 ColourToRGB(const CRGBA &c) { return (c.r << 16) + (c.g << 8) + c.b; }	// name ours
+ 
++const CRadar::sView *CRadar::ms_pView = nil;
++#define VIEW_SCALE 2.2f	// of the icons on the second screen
++
+ void CRadar::SetData(void *data) { m_pTiles = (void**)data; }	// 110a88
+ void CRadar::SetFixedRange(float range) { m_fixedRange = range; }	// 111128
+ 
+@@ -618,7 +622,7 @@ bool CRadar::DrawLegend(int32 x, int32 y, sLegend legend)
+ }
+ void CRadar::DrawBlips()
+ {
+-	if(TheCamera.m_WideScreenOn == true || !CHud::Instance()->GetWantsToDrawHud())
++	if(!ms_pView && (TheCamera.m_WideScreenOn == true || !CHud::Instance()->GetWantsToDrawHud()))
+ 		return;
+ 	CVector2D pos, out, in;
+ 	RslRenderStateSet(rslRENDERSTATEZWRITEENABLE, (void*)FALSE);
+@@ -761,7 +765,7 @@ void CRadar::DrawBlips()
+ 		}
+ 		LimitRadarPoint(pos);
+ 		TransformRadarPointToScreenSpace(out, pos);
+-		if(FindPlayerPed() && m_bShowPlayer)
++		if(FindPlayerPed() && (m_bShowPlayer || ms_pView))
+ 			DrawYouAreHereSprite(out.x, out.y, FindPlayerPed()->GetForward().Heading());
+ 	}
+ }
+@@ -891,6 +895,8 @@ float CRadar::LimitRadarPoint(CVector2D &point)
+ 	if(m_bMenuMap)
+ 		return point.Magnitude();
+ 	float dist = point.Magnitude();
++	if(ms_pView)	// a rectangle, and whole icons
++		dist = Max(Abs(point.x) * ms_pView->halfHeight / (ms_pView->halfWidth - VIEW_SCALE*6.0f), Abs(point.y) * ms_pView->halfHeight / (ms_pView->halfHeight - VIEW_SCALE*6.0f));
+ 	if(dist > 1.0f)
+ 		point *= 1.0f / dist;
+ 	return dist;
+@@ -913,7 +919,10 @@ uint8 CRadar::CalculateBlipAlpha(float dist)
+ }
+ void CRadar::TransformRadarPointToScreenSpace(CVector2D &out, const CVector2D &in)
+ {
+-	if(m_bMenuMap){
++	if(ms_pView){
++		out.x = ms_pView->x + in.x * ms_pView->halfHeight;
++		out.y = ms_pView->y - in.y * ms_pView->halfHeight;
++	}else if(m_bMenuMap){
+ 		float cx = m_mapCentre.x - 240.0f + 240.0f;
+ 		float size = m_mapSize * 0.56f;
+ 		float px = in.x - -0.42561f;
+@@ -1165,11 +1174,36 @@ void CRadar::SetInteriorBlips(float radius)
+ 		}
+ 	}
+ }
++// The same for the second screen: larger, and it does not blink
++static void ShowViewTrace(float x, float y, const CRGBA &colour, uint8 mode)
++{
++	const CRGBA black(0, 0, 0, 255);
++	const float s = VIEW_SCALE;
++	switch(mode){
++	case BLIP_MODE_TRIANGULAR_UP:
++		CSprite2d::Draw2DPolygon(x + 5.0f*s, y + 4.0f*s, x - 5.0f*s, y + 4.0f*s, x, y - 5.0f*s, x, y - 5.0f*s, black);
++		CSprite2d::Draw2DPolygon(x + 3.0f*s, y + 3.0f*s, x - 3.0f*s, y + 3.0f*s, x, y - 3.0f*s, x, y - 3.0f*s, colour);
++		break;
++	case BLIP_MODE_TRIANGULAR_DOWN:
++		CSprite2d::Draw2DPolygon(x, y + 5.0f*s, x, y + 5.0f*s, x + 5.0f*s, y - 4.0f*s, x - 5.0f*s, y - 4.0f*s, black);
++		CSprite2d::Draw2DPolygon(x, y + 3.0f*s, x, y + 3.0f*s, x + 3.0f*s, y - 3.0f*s, x - 3.0f*s, y - 3.0f*s, colour);
++		break;
++	case BLIP_MODE_SQUARE:
++		CSprite2d::DrawRect(CRect(x - 4.0f*s, y - 4.0f*s, x + 4.0f*s, y + 4.0f*s), black, true);
++		CSprite2d::DrawRect(CRect(x - 3.0f*s, y - 3.0f*s, x + 3.0f*s, y + 3.0f*s), colour, true);
++		break;
++	}
++}
++
+ void CRadar::ShowRadarTraceWithHeight(float x, float y, uint32 size, uint8 red, uint8 green, uint8 blue, uint8 alpha, uint8 mode)
+ {
+ 	uint32 height = size * 0.85f;
+ 	float w = size * 0.85f;
+ 	uint32 width = ASPECT(w);
++	if(ms_pView){
++		ShowViewTrace(x, y, CRGBA(red, green, blue, alpha), mode);
++		return;
++	}
+ 	if(CHud::Instance()->GetWantsToDrawHud() == true && !TheCamera.m_WideScreenOn && (!m_bMenuMap || CTimer::m_snTimeInMillisecondsPauseMode % 700 > 350)){
+ 		switch(mode){
+ 		case BLIP_MODE_TRIANGULAR_UP:
+@@ -1235,6 +1269,8 @@ void CRadar::SetRadarMarkerState(int32 counter, uint8 flag)
+ void CRadar::DrawRotatingRadarSprite(CSprite2d *sprite, float x, float y, float angle, uint8 alpha, uint8 red, uint8 green, uint8 blue)
+ {
+ 	uint32 width = 6, height = 6;
++	if(ms_pView)
++		width = height = (uint32)(VIEW_SCALE*7.0f);
+ 	CVector2D curPosn[4];
+ 	CVector2D oldPosn(0.0f, 1.0f);
+ 	angle -= DEGTORAD(45.0f);
+@@ -1247,6 +1283,8 @@ void CRadar::DrawRotatingRadarSprite(CSprite2d *sprite, float x, float y, float
+ void CRadar::DrawRadarSprite(uint16 sprite, float x, float y, uint8 alpha, uint8 red, uint8 green, uint8 blue)
+ {
+ 	uint32 width = 6, height = 6;
++	if(ms_pView)
++		width = height = (uint32)(VIEW_SCALE*7.0f);
+ 	pRadarSprites[sprite]->Draw(CRect(x - height, y - height, x + width, y + height), CRGBA(red, green, blue, alpha));
+ 	if(m_bMenuMap){
+ 		bool found = false;
+@@ -1263,7 +1301,7 @@ void CRadar::DrawRadarSprite(uint16 sprite, float x, float y, uint8 alpha, uint8
+ // The tip of the arrow, not its centre, is at the place of the player
+ void CRadar::DrawYouAreHereSprite(float x, float y, float angle)
+ {
+-	float size = 16.0f;
++	float size = ms_pView ? VIEW_SCALE*14.0f : 16.0f;
+ 	angle = CGeneral::LimitRadianAngle(angle - 1.1780972f);
+ 	if(angle < 0.0f)
+ 		angle += TWOPI;
+@@ -1372,6 +1410,124 @@ void CRadar::DrawRadarSection(int32 x, int32 y)
+ 	if(numVertices > 2)
+ 		Draw2DPrimitive(rslPRIMTYPETRIFAN, CSprite2d::maVertices, 4);
+ }
++
++// ----- the second screen. It has room for more than the radar
++#define VIEW_MIN_RANGE 200.0f
++#define VIEW_MAX_RANGE 450.0f
++#define VIEW_BACKGROUND CRGBA(125, 171, 221, 255)	// around the map; its sea lets this through, over this colour it is the same
++#define VIEW_NEW_TILES 6	// at most in one picture
++
++// Unlike the four of the radar these stay
++static RslTexture *
++GetViewTile(CRadar *radar, int32 section, int32 *numNew)
++{
++	static RslTexList *lists[RADAR_NUM_TILES * RADAR_NUM_TILES];
++	static uint8 buffer[sizeof(gRadarTiles[0])] __attribute__((aligned(16)));
++	if(!lists[section]){
++		if(!radar->m_pTiles || !radar->m_pTiles[section] || *numNew >= VIEW_NEW_TILES)
++			return nil;
++		++*numNew;
++		Inflate(buffer, radar->m_pTiles[section], sizeof(buffer), nil);
++		base::cRelocatableChunk chunk(CHUNK_TEXLIST);
++		chunk.m_data = chunk.Fixup(buffer, false);
++		lists[section] = NativeTexList(chunk.m_data, buffer);
++	}
++	return GetFirstTexture(lists[section]);
++}
++
++void CRadar::DrawView(sView &view)
++{
++	// what the map of the menu goes on with: the big map adds to its legend
++	static sLegend legends[NUM_MAP_LEGENDS];
++	const uint16 numLegends = MapLegendCounter;
++	const CRGBA colour1 = ArrowBlipColour1, colour2 = ArrowBlipColour2;
++	const uint8 menuMap = m_bMenuMap, alpha = m_RadarAlpha;
++	const float range = m_radarRange;
++	const CVector2D origin = vec2DRadarOrigin;
++	const float oldSin = cachedSin, oldCos = cachedCos, oldAngle = cachedAngle;
++	memcpy((void*)legends, (void*)MapLegendList, sizeof(legends));
++	for(int32 i = 0; i < NUM_MAP_LEGENDS; i++)
++		MapLegendList[i].sprite = 0;
++	MapLegendCounter = 1;
++
++	m_bMenuMap = view.big;	// for north, all blips and "you are here"
++	m_RadarAlpha = 255;
++	CalculateCachedSinCos();
++	if(view.big){
++		vec2DRadarOrigin = view.centre;
++		m_radarRange = view.range;
++	}else{
++		const CVector &centre = FindPlayerCentreOfWorld_NoSniperShift();
++		vec2DRadarOrigin = CVector2D(centre.x, centre.y);
++		m_radarRange = VIEW_MIN_RANGE;
++		if(FindPlayerVehicle()){
++			float speed = (FindPlayerSpeed().Magnitude() - RADAR_MIN_SPEED) / (RADAR_MAX_SPEED - RADAR_MIN_SPEED);
++			m_radarRange += Max(0.0f, Min(speed, 1.0f)) * (VIEW_MAX_RANGE - VIEW_MIN_RANGE);
++		}
++		view.range = m_radarRange;
++	}
++	ms_pView = &view;
++
++	// nothing but the ground in the stadium, like the radar
++	const bool noMap = CTheScripts::bPlayerIsInTheStadium && !view.big;
++	const int32 halfColours = gHalfColours2D;
++	gHalfColours2D = 0;	// without a texture the colour is the colour on the screen
++	CSprite2d::DrawRect(CRect(view.x - view.halfWidth, view.y - view.halfHeight, view.x + view.halfWidth, view.y + view.halfHeight),
++		noMap ? CRGBA(204, 204, 204, 255) : VIEW_BACKGROUND, true);
++	gHalfColours2D = halfColours;
++	RslRenderStateSet(rslRENDERSTATETEXTUREFILTER, (void*)rslFILTERLINEAR);
++	RslRenderStateSet(rslRENDERSTATEZTESTENABLE, (void*)FALSE);
++	RslRenderStateSet(rslRENDERSTATEZWRITEENABLE, (void*)FALSE);
++	gGSDevice.SetWrap(1, 1);
++	int32 numNew = 0;
++	for(int32 y = 0; y < RADAR_NUM_TILES && !noMap; y++)
++		for(int32 x = 0; x < RADAR_NUM_TILES; x++){
++			CVector2D corners[4], points[4], texCoords[4];
++			CVector2D low(FLT_MAX, FLT_MAX), high(-FLT_MAX, -FLT_MAX);
++			GetTextureCorners(x, y, corners);
++			for(int32 i = 0; i < 4; i++){
++				CVector2D radar;
++				TransformRealWorldPointToRadarSpace(radar, corners[i], 0.9921875f);
++				TransformRadarPointToScreenSpace(points[i], radar);
++				TransformRealWorldToTexCoordSpace(texCoords[i], corners[i], x, y);
++				low.x = Min(low.x, points[i].x); low.y = Min(low.y, points[i].y);
++				high.x = Max(high.x, points[i].x); high.y = Max(high.y, points[i].y);
++			}
++			if(low.x > view.x + view.halfWidth || high.x < view.x - view.halfWidth || low.y > view.y + view.halfHeight || high.y < view.y - view.halfHeight)
++				continue;
++			RslTexture *texture = GetViewTile(this, y * RADAR_NUM_TILES + x, &numNew);
++			if(!texture)
++				continue;
++			for(int32 i = 0; i < 4; i++){
++				points[i].x *= CSprite2d::ScaleX;
++				points[i].y *= CSprite2d::ScaleY;
++			}
++			RslRenderStateSet(rslRENDERSTATETEXTURERASTER, RslTextureGetRaster(texture));
++			CSprite2d::SetVertices(4, (float*)points, (float*)texCoords, CRGBA(255, 255, 255, 255));
++			for(int32 i = 0; i < 4; i++){	// parts of a pixel as well
++				CSprite2d::maVertices[i].SetX(points[i].x);
++				CSprite2d::maVertices[i].SetY(points[i].y);
++			}
++			Draw2DPrimitive(rslPRIMTYPETRIFAN, CSprite2d::maVertices, 4);
++		}
++	if(view.blips)
++		DrawBlips();
++	gGSDevice.SetWrap(0, 0);
++
++	ms_pView = nil;
++	memcpy((void*)MapLegendList, (void*)legends, sizeof(legends));
++	MapLegendCounter = numLegends;
++	ArrowBlipColour1 = colour1;
++	ArrowBlipColour2 = colour2;
++	m_bMenuMap = menuMap;
++	m_RadarAlpha = alpha;
++	m_radarRange = range;
++	vec2DRadarOrigin = origin;
++	cachedSin = oldSin;
++	cachedCos = oldCos;
++	cachedAngle = oldAngle;
++}
++
+ void CRadar::DrawRadarMask()
+ {
+ 	CVector2D corners[4] = {
+@@ -1655,7 +1811,11 @@ void CRadar::DrawAttackSprite(const CVector2D &pos, CRGBA colour)
+ 	else
+ 		time = CTimer::GetTimeInMilliseconds();
+ 	uint8 icon = ((time & 511) >> 7) + 31;
+-	if(icon >= 32){
++	if(ms_pView && icon >= 32){
++		const float s = VIEW_SCALE;
++		pRadarSprites[icon]->Draw(CRect(pos.x - 12.0f*s, pos.y - 8.0f*s, pos.x - 4.0f*s, pos.y + 8.0f*s), colour, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f);
++		pRadarSprites[icon]->Draw(CRect(pos.x + 4.0f*s, pos.y - 8.0f*s, pos.x + 12.0f*s, pos.y + 8.0f*s), colour, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 0.0f, 1.0f);
++	}else if(icon >= 32){
+ 		pRadarSprites[icon]->Draw(CRect(pos.x - 4.0f - 8.0f, pos.y - 8.0f, pos.x - 4.0f, pos.y + 8.0f), colour, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f);
+ 		pRadarSprites[icon]->Draw(CRect(pos.x + 4.0f, pos.y - 8.0f, pos.x + 4.0f + 8.0f, pos.y + 8.0f), colour, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 0.0f, 1.0f);
+ 	}
+diff --git a/src/core/radar.h b/src/core/radar.h
+index 213b220..3470076 100644
+--- a/src/core/radar.h
++++ b/src/core/radar.h
+@@ -59,6 +59,17 @@ class CRadar : public base::cSingleton<CRadar> { public:	// size 0x1b20, pointer
+ 	uint8 m_loadedTile[4];	// 0x1B1C, name ours: tile in each of the four buffers, 255: none
+ 
+ 
++	// The map on the second screen (extras/SecondScreen.cpp), drawn with the functions of the radar
++	struct sView {
++		bool big;		// north is up, around centre; otherwise like the radar
++		bool blips;
++		CVector2D centre;
++		float range;		// metres from the middle to the upper edge
++		float x, y, halfWidth, halfHeight;	// units of CSprite2d
++	};
++	static const sView *ms_pView;	// nil: the radar or the map of the menu
++	void DrawView(sView &view);
++
+ 	CRadar();
+ 	virtual ~CRadar() {}	// 0x471A90
+ 	void BlipIsBeingReplaced() {}
+diff --git a/src/extras/MenuRows.cpp b/src/extras/MenuRows.cpp
+index a988ad2..8701a3b 100644
+--- a/src/extras/MenuRows.cpp
++++ b/src/extras/MenuRows.cpp
+@@ -7,18 +7,20 @@
+ #include "preferences.h"
+ #include "dmaudio.h"
+ #include "settings.h"
++#include "secondscreen.h"
+ #include "menurows.h"
+ 
+ static const char OWN_PAGE[] = "PS2_GRAPHICS_PAGE", DISPLAY[] = "DISPLAY_PAGE", ENTRY[] = "ps2_graphics_MI", ABOVE[] = "Trails_MI", BELOW[] = "screen_pos_MI";
+ 
+ // ----- the rows
+-enum { OWN_PS2GRAPHICS = FIRST_OWN_PREFERENCE, OWN_FRAMERATE, OWN_RESOLUTION, OWN_SHAPE, OWN_SCALING, OWN_SOFTENING, OWN_COLOURS16, OWN_GLOW, OWN_FILTER, OWN_ORIGINAL };
++enum { OWN_PS2GRAPHICS = FIRST_OWN_PREFERENCE, OWN_FRAMERATE, OWN_RESOLUTION, OWN_SHAPE, OWN_SCALING, OWN_SOFTENING, OWN_COLOURS16, OWN_GLOW, OWN_FILTER, OWN_UPPERHUD, OWN_TOUCHSPEED, OWN_ORIGINAL };
+ static const struct sRow {
+ 	int32 option;
+ 	const char *label;
+ 	const char *choices[7];
+ 	eSetting setting;	// NUM_SETTINGS: not simply the value of one
+ 	bool needsPs2;		// dark and without effect while PS2 graphics are off
++	bool needsSecond;	// only there with a second screen
+ } gRows[] = {
+ 	{ OWN_PS2GRAPHICS, "OWN_PS2", { "FEM_OFF", "FEM_ON" }, SETTING_PS2GRAPHICS, false },
+ 	{ OWN_FRAMERATE, "OWN_FPS", { "OWN_30", "OWN_40", "OWN_60", "OWN_90", "OWN_120", "OWN_SCR" }, NUM_SETTINGS, false },
+@@ -29,6 +31,8 @@ static const struct sRow {
+ 	{ OWN_COLOURS16, "OWN_DTH", { "FEM_OFF", "FEM_ON" }, SETTING_COLOURS16BIT, true },
+ 	{ OWN_GLOW, "OWN_GLW", { "FEM_OFF", "FEM_ON" }, SETTING_GLOW, true },
+ 	{ OWN_FILTER, "OWN_FLT", { "FEM_OFF", "FEM_ON" }, SETTING_COLOURFILTER, true },
++	{ OWN_UPPERHUD, "OWN_UHD", { "FEM_OFF", "FEM_ON" }, SETTING_UPPERHUD, false, true },
++	{ OWN_TOUCHSPEED, "OWN_TCH", { "OWN_T0", "OWN_T1", "OWN_T2", "OWN_T3", "OWN_T4" }, SETTING_TOUCHSPEED, false, true },
+ 	{ OWN_ORIGINAL, nil, { "OWN_ORG" }, NUM_SETTINGS, false },
+ };
+ enum { NUM_ROWS = ARRAY_SIZE(gRows) };
+@@ -184,15 +188,20 @@ MakeOwnPage()
+ 		return nil;
+ 	}
+ 	cOwnMenuItem *rows[NUM_ROWS];
+-	for(int32 i = 0; i < NUM_ROWS; i++){
+-		const sRow &r = gRows[i];
++	const sRow *shown[NUM_ROWS];
++	int32 num = 0;
++	for(const sRow &r : gRows)
++		if(!r.needsSecond || CSecondScreen::Exists())
++			shown[num++] = &r;
++	for(int32 i = 0; i < num; i++){
++		const sRow &r = *shown[i];
+ 		cOwnMenuItem *row = rows[i] = new cOwnMenuItem;
+ 		CopyLook(row, r.label ? normal : centred);
+ 		row->m_needsPs2 = r.needsPs2;
+ 		row->m_bright = row->m_colour;
+ 		row->m_brightFocus = row->m_focusColour;
+ 		row->m_name = _STL::string(RowName(i));
+-		row->m_y = TOP + (BOTTOM - TOP) * i / (NUM_ROWS - 1);
++		row->m_y = TOP + (BOTTOM - TOP) * i / (num - 1);
+ 		row->m_option = r.option;
+ 		if(r.label){
+ 			row->m_width = WIDTH;
+@@ -204,8 +213,8 @@ MakeOwnPage()
+ 			row->m_choices.push_back(_STL::string(r.choices[k]));
+ 			row->m_numChoices++;
+ 		}
+-		Go(row, TRIGGER_UP_PRESSED, ACTION_HIGHLIGHT_ELEMENT_BY_NAME, RowName((i + NUM_ROWS - 1) % NUM_ROWS));
+-		Go(row, TRIGGER_DOWN_PRESSED, ACTION_HIGHLIGHT_ELEMENT_BY_NAME, RowName((i + 1) % NUM_ROWS));
++		Go(row, TRIGGER_UP_PRESSED, ACTION_HIGHLIGHT_ELEMENT_BY_NAME, RowName((i + num - 1) % num));
++		Go(row, TRIGGER_DOWN_PRESSED, ACTION_HIGHLIGHT_ELEMENT_BY_NAME, RowName((i + 1) % num));
+ 		Go(row, TRIGGER_CANCEL_PRESSED, ACTION_SET_ACTIVE_PAGE, DISPLAY);
+ 		Go(row, TRIGGER_CANCEL_PRESSED, ACTION_HIGHLIGHT_ELEMENT_BY_NAME, ENTRY);
+ 	}
+@@ -221,8 +230,8 @@ MakeOwnPage()
+ 			delete e;
+ 	}
+ 	page->m_items.erase(page->m_items.begin() + kept, page->m_items.end());
+-	for(cOwnMenuItem *row : rows)
+-		page->AddItem(row);
++	for(int32 i = 0; i < num; i++)
++		page->AddItem(rows[i]);
+ 	page->m_name = _STL::string(OWN_PAGE);
+ 	page->m_firstItem = _STL::string(RowName(0));
+ 	return page;
+@@ -248,6 +257,9 @@ FindOwnText(const char *key)
+ 		{ "OWN_FUL", "FULL SCREEN", "PLEIN ECRAN", "VOLLBILD", "SCHERMO INTERO", "PANTALLA COMPLETA" },
+ 		{ "OWN_SMO", "SMOOTH", "LISSE", "WEICH", "MORBIDA", "SUAVE" },
+ 		{ "OWN_SHA", "SHARP", "NETTE", "SCHARF", "NITIDA", "N\315TIDO" },
++		{ "OWN_UHD", "HUD ON BOTH SCREENS", "HUD SUR LES DEUX ECRANS", "HUD AUF BEIDEN SCHIRMEN", "HUD SU ENTRAMBI", "HUD EN AMBAS PANTALLAS" },
++		{ "OWN_TCH", "TOUCH CAMERA SPEED", "VITESSE CAMERA TACTILE", "TOUCH-KAMERATEMPO", "VELOCITA TOUCH", "VELOCIDAD T\301CTIL" },
++		{ "OWN_T0", "50%" }, { "OWN_T1", "75%" }, { "OWN_T2", "100%" }, { "OWN_T3", "150%" }, { "OWN_T4", "200%" },
+ 		{ "OWN_43", "4:3" }, { "OWN_R0", "640 X 448" }, { "OWN_R1", "1280 X 896" },
+ 		{ "OWN_30", "30" }, { "OWN_40", "40" }, { "OWN_60", "60" }, { "OWN_90", "90" }, { "OWN_120", "120" },
+ 	};
+diff --git a/src/extras/SecondScreen.cpp b/src/extras/SecondScreen.cpp
+new file mode 100644
+index 0000000..35b07dd
+--- /dev/null
++++ b/src/extras/SecondScreen.cpp
+@@ -0,0 +1,616 @@
++// The second screen of handhelds with two. The picture is drawn with the 2D functions of the game into a surface of its own (gOtherTarget), between two
++// pictures of the game (NextPicture in fakersl/PictureManager.cpp); librw shows it (vksecond.cpp)
++#include "font.h"
++#include "hud.h"
++#include "radar.h"
++#include "render.h"
++#include "camera.h"
++#include "pad.h"
++#include "timer.h"
++#include "clock.h"
++#include "world.h"
++#include "ped.h"
++#include "wanted.h"
++#include "weapon.h"
++#include "modelinfo.h"
++#include "playerinfo.h"
++#include "streaming.h"
++#include "texlist.h"
++#include "script.h"
++#include "darkel.h"
++#include "dmaudio.h"
++#include "menu.h"
++#include "preferences.h"
++#include "display.h"
++#include "../rw/gfx.h"
++#include "../skel/window.h"
++#include "settings.h"
++#include "secondscreen.h"
++#include "secondscreentouch.h"
++
++extern "C" int sprintf(char *str, const char *format, ...);
++extern gfx::Surface *gOtherTarget;	// fakersl.h
++extern int32 gHalfColours2D;	// DrawImmediate.cpp
++void HudLayout(bool on);
++RslTexture *RslTexListFindHashNamedTexture(RslTexList *texList, uint32 key);
++
++bool CSecondScreen::bInGame;
++
++// The layout. All 2D drawing here has units of a 1024x768 screen, whatever the real one has
++#define SCREEN_W 1024.0f
++#define SCREEN_H 768.0f
++#define STATUS_BOTTOM 96.0f
++#define BUTTONS_TOP 676.0f
++#define WEAPONS_RIGHT 220.0f
++#define WEAPON_WIDTH 110.0f
++#define WEAPON_HEIGHT 116.0f
++#define BUTTON_SPLIT 512.0f
++#define TAP_DISTANCE 14.0f
++#define TAP_TIME 400
++
++static gfx::Surface *pPicture;
++static gfx::Word nWidth, nHeight;
++static bool bTried;
++static uint32 nLastTime, nLastInGame;
++static inline uint32 Now() { return SecondScreenClock(); }
++
++static bool bBigMap;
++static CVector2D BigMapCentre;
++static float fBigMapRange = 500.0f;	// metres from the middle to the upper edge
++
++static float fTurnBeta, fTurnAlpha;
++static uint32 nTurnTime;
++static bool bTurning;
++static int32 nTouchedWeapon = -1;
++static uint32 nTouchedWeaponTime;
++static bool bTouchedPause;
++
++static const CRGBA PanelColour(16, 18, 24, 255);
++static const CRGBA ButtonColour(44, 48, 60, 255);
++static const CRGBA PressedColour(90, 96, 116, 255);
++static const CRGBA SelectedColour(150, 52, 118, 255);
++
++bool
++CSecondScreen::Exists()
++{
++	if(!bTried){
++		sNormalFloats normal;
++		bTried = true;
++		if(SecondScreenWanted() && gfx::SecondScreenSize(&nWidth, &nHeight) && (pPicture = gfx::CreateSurface(nWidth, nHeight)) != nil)
++			OpenTouch();
++	}
++	return pPicture != nil;
++}
++
++bool CSecondScreen::HidesUpperHud() { return Exists() && !GetSetting(SETTING_UPPERHUD); }
++
++void
++CSecondScreen::Shutdown()
++{
++	if(pPicture == nil)
++		return;
++	gfx::DestroySurface(pPicture);
++	pPicture = nil;
++	CloseTouch();
++}
++
++bool
++CSecondScreen::TurnCamera(float *beta, float *alpha)
++{
++	*beta = *alpha = 0.0f;
++	if(pPicture == nil)
++		return false;
++	if(!CPad::GetPad(0)->ArePlayerControlsDisabled()){
++		*beta = fTurnBeta;
++		*alpha = fTurnAlpha;
++	}
++	fTurnBeta = fTurnAlpha = 0.0f;
++	return bTurning || *beta != 0.0f || *alpha != 0.0f;
++}
++
++int
++CSecondScreen::TakeWeapon()
++{
++	const int32 weapon = nTouchedWeapon;
++	nTouchedWeapon = -1;
++	// not one that was touched long ago, while there was no way to change it
++	return weapon >= 0 && Now() - nTouchedWeaponTime < 1000 ? weapon : -1;
++}
++
++bool
++CSecondScreen::TakePause()
++{
++	const bool touched = bTouchedPause;
++	bTouchedPause = false;
++	return touched;
++}
++
++// ----- touch
++static bool
++HasUsableWeapon(CPlayerPed *ped, int32 slot)
++{
++	return slot == 0 || (ped->HasWeaponSlot(slot) && ped->m_weapons[slot].HasWeaponAmmoToBeUsed());
++}
++
++// The weapons are packed, two in a row
++static CRect
++WeaponPlace(int32 n)
++{
++	const float x = (n % 2) * WEAPON_WIDTH, y = STATUS_BOTTOM + (n / 2) * WEAPON_HEIGHT;
++	return CRect(x + 3.0f, y + 3.0f, x + WEAPON_WIDTH - 3.0f, y + WEAPON_HEIGHT - 3.0f);
++}
++
++static int32
++WeaponAt(CPlayerPed *ped, float x, float y)
++{
++	int32 n = 0;
++	for(int32 i = 0; i < TOTAL_WEAPON_SLOTS; i++)
++		if(HasUsableWeapon(ped, i)){
++			const CRect r = WeaponPlace(n++);
++			if(x >= r.left && x <= r.right && y >= r.top && y <= r.bottom)
++				return i;
++		}
++	return -1;
++}
++
++static const float MapMiddleY = (STATUS_BOTTOM + BUTTONS_TOP) / 2, MapHalfHeight = (BUTTONS_TOP - STATUS_BOTTOM) / 2;
++
++static CVector2D
++BigMapToWorld(float x, float y)
++{
++	const float metres = fBigMapRange / MapHalfHeight;
++	return CVector2D(BigMapCentre.x + (x - SCREEN_W / 2) * metres, BigMapCentre.y - (y - MapMiddleY) * metres);
++}
++
++static void
++LimitBigMap()
++{
++	fBigMapRange = Clamp(fBigMapRange, 150.0f, 2000.0f);
++	BigMapCentre.x = Clamp(BigMapCentre.x, -2000.0f, 2000.0f);
++	BigMapCentre.y = Clamp(BigMapCentre.y, -2000.0f, 2000.0f);
++}
++
++// The marker of the map in the menu: on it takes it away, elsewhere puts it there
++static void
++TapBigMap(float x, float y)
++{
++	const CVector2D p = BigMapToWorld(x, y);
++	if(Abs(p.x) > 2000.0f || Abs(p.y) > 2000.0f)
++		return;
++	cPreferences *prefs = cPreferences::Instance();
++	CRadar *radar = CRadar::Instance();
++	bool remove = false;
++	if(prefs->GetMapTargetSet()){
++		const CVector2D *old = prefs->GetMapTarget();
++		remove = CVector2D(old->x - p.x, old->y - p.y).Magnitude() < 30.0f * fBigMapRange / MapHalfHeight;
++		prefs->SetMapTargetSet(false);
++		radar->ClearBlip(prefs->GetMapTargetBlip());
++		prefs->SetMapTargetBlip(0);
++	}
++	if(!remove){
++		const int32 blip = radar->SetTargetBlip(CVector(p.x, p.y, 0.0f));
++		if(blip != -1){
++			prefs->SetMapTarget(p);
++			prefs->SetMapTargetBlip(blip);
++			prefs->SetMapTargetSet(true);
++		}
++	}
++	DMAudio.PlayFrontEndSound(170, 0);
++}
++
++enum { ZONE_NONE, ZONE_MAP, ZONE_WEAPONS, ZONE_BUTTON_MAP, ZONE_BUTTON_PAUSE };
++
++struct sFinger {
++	bool down;
++	int32 zone;
++	bool moved;
++	float x, y, startX, startY;
++	uint32 startTime;
++};
++static sFinger aFingers[NUM_TOUCHES];
++
++static int32
++ZoneAt(float x, float y)
++{
++	if(y >= BUTTONS_TOP)
++		return x < BUTTON_SPLIT ? ZONE_BUTTON_MAP : ZONE_BUTTON_PAUSE;
++	if(y < STATUS_BOTTOM)
++		return ZONE_NONE;
++	return !bBigMap && x < WEAPONS_RIGHT ? ZONE_WEAPONS : ZONE_MAP;
++}
++
++// Where the player is on the map: inside of a building the place of its door, as in DrawBlips
++static CVector2D
++PlaceOnMap()
++{
++	CRadar *radar = CRadar::Instance();
++	CVector p = FindPlayerCentreOfWorld_NoSniperShift();
++	const CVector door = radar->GetEntrance(), &inside = radar->m_interiorOrigin;
++	if(door.x != 0.0f || door.y != 0.0f || door.z != 0.0f)
++		p = inside.x == 0.0f && inside.y == 0.0f && inside.z == 0.0f ? door : door + p - inside;
++	return CVector2D(p.x, p.y);
++}
++
++static void
++Tap(sFinger &f, CPlayerPed *ped)
++{
++	switch(f.zone){
++	case ZONE_BUTTON_MAP:
++		bBigMap = !bBigMap;
++		if(bBigMap)
++			BigMapCentre = PlaceOnMap();
++		// what is still touched belongs to the other picture
++		for(int32 i = 0; i < NUM_TOUCHES; i++)
++			aFingers[i].zone = ZONE_NONE;
++		break;
++	case ZONE_BUTTON_PAUSE:
++		bTouchedPause = true;
++		break;
++	case ZONE_WEAPONS: {
++		const int32 weapon = WeaponAt(ped, f.x, f.y);
++		if(weapon >= 0 && !cMenu::Instance()->IsActive() && !ped->InVehicle()){
++			nTouchedWeapon = weapon;
++			nTouchedWeaponTime = Now();
++		}
++		break; }
++	case ZONE_MAP:
++		if(bBigMap)
++			TapBigMap(f.x, f.y);
++		break;
++	}
++}
++
++static float
++TouchSpeed()
++{
++	static const float speeds[] = { 0.5f, 0.75f, 1.0f, 1.5f, 2.0f };
++	return speeds[GetSetting(SETTING_TOUCHSPEED)];
++}
++
++static void
++ProcessTouch(CPlayerPed *ped)
++{
++	Touch touches[NUM_TOUCHES];
++	ReadTouch(touches);
++	const uint32 now = Now();
++
++	sFinger before[NUM_TOUCHES];
++	for(int32 i = 0; i < NUM_TOUCHES; i++)
++		before[i] = aFingers[i];
++	int32 onMap[2], numOnMap = 0;
++	bool turning = false;
++	for(int32 i = 0; i < NUM_TOUCHES; i++){
++		sFinger &f = aFingers[i];
++		bool wasDown = f.down;
++		// lifted and put down again since the last look counts as two
++		if(wasDown && (!touches[i].down || touches[i].fresh)){
++			f.down = false;
++			if(!f.moved && (now - f.startTime < TAP_TIME || f.zone != ZONE_MAP) && ZoneAt(f.x, f.y) == f.zone)
++				Tap(f, ped);
++			wasDown = false;
++		}
++		if(!touches[i].down)
++			continue;
++		f.x = touches[i].x * SCREEN_W;
++		f.y = touches[i].y * SCREEN_H;
++		if(!wasDown){
++			f.down = true;
++			f.moved = false;
++			f.startX = f.x;
++			f.startY = f.y;
++			f.startTime = now;
++			f.zone = ZoneAt(f.x, f.y);
++			before[i] = f;
++		}
++		if(Abs(f.x - f.startX) > TAP_DISTANCE || Abs(f.y - f.startY) > TAP_DISTANCE)
++			f.moved = true;
++		if(f.zone == ZONE_MAP && numOnMap < 2)
++			onMap[numOnMap++] = i;
++	}
++
++	if(bBigMap && numOnMap == 2){
++		sFinger &a = aFingers[onMap[0]], &b = aFingers[onMap[1]], &c = before[onMap[0]], &d = before[onMap[1]];
++		a.moved = b.moved = true;
++		const float was = CVector2D(c.x - d.x, c.y - d.y).Magnitude(), is = CVector2D(a.x - b.x, a.y - b.y).Magnitude();
++		// what was between the fingers stays there
++		const CVector2D held = BigMapToWorld((c.x + d.x) / 2, (c.y + d.y) / 2);
++		if(was > 20.0f && is > 20.0f)
++			fBigMapRange *= was / is;
++		LimitBigMap();
++		const CVector2D there = BigMapToWorld((a.x + b.x) / 2, (a.y + b.y) / 2);
++		BigMapCentre.x += held.x - there.x;
++		BigMapCentre.y += held.y - there.y;
++		LimitBigMap();
++	}else if(numOnMap > 0){
++		sFinger &f = aFingers[onMap[0]], &b = before[onMap[0]];
++		const float dx = f.x - b.x, dy = f.y - b.y;
++		if(bBigMap){
++			if(f.moved){
++				const float metres = fBigMapRange / MapHalfHeight;
++				BigMapCentre.x -= dx * metres;
++				BigMapCentre.y += dy * metres;
++				LimitBigMap();
++			}
++		}else if(!cMenu::Instance()->IsActive()){
++			// half a turn for 580 units at normal speed, the height of the map
++			const float speed = PI / 580.0f * TouchSpeed();
++			fTurnBeta -= dx * speed;
++			fTurnAlpha -= dy * speed * 0.7f;
++			nTurnTime = now;
++			turning = true;
++		}
++	}
++	bTurning = turning;
++	// nothing took it: a camera that can't be turned
++	if(!turning && now - nTurnTime > 100)
++		fTurnBeta = fTurnAlpha = 0.0f;
++}
++
++// ----- drawing
++static void Box(float x1, float y1, float x2, float y2, const CRGBA &colour) { CSprite2d::DrawRect(CRect(x1, y1, x2, y2), colour, true); }
++
++static void
++PrintCentred(float x, float y, float scale, const cColour &colour, const char *text)
++{
++	uint16 s[32];
++	AsciiToUnicode(text, s);
++	CFont::SetFontStyle(FONT_STANDARD);
++	CFont::Reset();
++	CFont::SetScale(scale);
++	CFont::SetJustify(TEXT_CENTRE | TEXT_TOP);
++	CFont::PrintString(s, 0, 0, colour, cTextRect(x - 250.0f, y, x + 250.0f, y + 100.0f), false);
++}
++
++// The numbers of the HUD, see CHud::DrawTimeAndCashNumbers
++enum { NUMBERS_BLUE = 11, NUMBERS_STAR = 22 };
++static void
++DrawNumber(int32 c, float x, float y, float width, float height, const CRGBA &colour)
++{
++	const float u = (c & 7) * 0.125f, v = (c >> 3) * 0.265625f;
++	CHud::Instance()->Sprites[HUD_NUMBERS].Draw(CRect(x, y, x + width, y + height), colour, u, v, u + 0.125f, v, u, v + 0.265625f, u + 0.125f, v + 0.265625f);
++}
++
++static void
++DrawNumbers(const char *s, float x, float y, float scale, int32 first)
++{
++	for(; *s; s++){
++		const bool digit = *s >= '0' && *s <= '9';	// the sign stands behind the digits: a colon or a dollar
++		DrawNumber(first + (digit ? *s - '0' : 10), x, y, 9.0f * scale, 10.0f * scale, CRGBA(255, 255, 255, 255));
++		x += (digit || first ? 7.0f : 3.0f) * scale;
++	}
++}
++
++// Items the script wants to be noticed
++static bool Shown(int32 item) { return CHud::Instance()->m_bDrawItem[item] && (CHud::Instance()->m_ItemToFlash != item || Now() & 256); }
++static bool Recently(uint32 time) { return time != 0 && CTimer::GetTimeInMilliseconds() <= time + 2000; }
++
++static void
++DrawBar(float x, float y, float value, float max, int32 light, int32 dark)
++{
++	CSprite2d *sprites = CHud::Instance()->Sprites;
++	const CRGBA white(255, 255, 255, 255);
++	const float width = 176.0f, height = 38.0f;
++	value = Clamp(value, 0.0f, max);
++	float u = value < 1.0f ? 0.0f : value >= max ? 1.0f : (value / max * 40.0f + 20.0f) / 64.0f;	// the picture has an icon on its left
++	sprites[light].Draw(CRect(x, y, x + width * u, y + height), white, 0.0f, 0.0f, u, 0.0f, 0.0f, 1.0f, u, 1.0f);
++	sprites[dark].Draw(CRect(x + width * u, y, x + width, y + height), white, u, 0.0f, 1.0f, 0.0f, u, 1.0f, 1.0f, 1.0f);
++	sprites[HUD_BAR_OUTLINE].Draw(CRect(x, y, x + width, y + height), white, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f);
++}
++
++static void
++DrawStatus(CPlayerPed *ped)
++{
++	char s[32];
++	const CPlayerInfo &info = CWorld::Players[CWorld::PlayerInFocus];
++	const bool blink = (Now() & 128) != 0;
++
++	Box(0.0f, 0.0f, SCREEN_W, STATUS_BOTTOM, PanelColour);
++	if(ped->m_fArmour > 1.0f && Shown(ITEM_ARMOUR) && (!Recently(info.m_nTimeLastArmourLoss) || blink))
++		DrawBar(20.0f, 8.0f, ped->m_fArmour, info.m_nMaxArmour, HUD_BAR_INSIDE1, HUD_BAR_INSIDE1DARK);
++	if(Shown(ITEM_HEALTH) && (ped->m_fHealth >= 10.0f || Now() & 256) && (!Recently(info.m_nTimeLastHealthLoss) || blink))
++		DrawBar(20.0f, 50.0f, ped->m_fHealth, info.m_nMaxHealth, HUD_BAR_INSIDE2, HUD_BAR_INSIDE2DARK);
++
++	const int32 level = ped->m_Wanted.m_nWantedLevel, minLevel = ped->m_Wanted.m_nMinWantedLevel;
++	const bool changed = Recently(ped->m_Wanted.m_nLastWantedLevelChange);
++	for(int32 i = 0; i < 6 && Shown(ITEM_WANTED); i++){
++		CRGBA colour(50, 52, 62, 255);
++		if(level > i && (!changed || blink))
++			colour = CRGBA(241, 170, 57, 255);
++		else if(minLevel > i && blink)
++			colour = CRGBA(62, 141, 188, 255);
++		DrawNumber(NUMBERS_STAR, 236.0f + i * 46.0f, 28.0f, 48.0f, 40.0f, colour);
++	}
++	if(Shown(ITEM_MONEY)){
++		sprintf(s, "$%08d", info.m_nVisibleMoney);
++		DrawNumbers(s, 566.0f, 29.0f, 3.8f, NUMBERS_BLUE);
++	}
++	if(Shown(ITEM_TIME)){
++		sprintf(s, "%02d:%02d", CClock::ms_nGameClockHours, CClock::ms_nGameClockMinutes);
++		DrawNumbers(s, 876.0f, 29.0f, 3.8f, 0);
++	}
++}
++
++// As in CHud::DrawWeapon
++static void
++AmmoText(CPlayerPed *ped, int32 slot, char *s)
++{
++	const CWeapon &weapon = ped->m_weapons[slot];
++	const int32 type = weapon.m_eWeaponType;
++	const CWeaponInfo *info = CWeaponInfo::GetWeaponInfo(weapon.m_eWeaponType);
++	s[0] = '\0';
++	if(type == 0 || type == 36 || type == 39 || (int32)info->m_nWeaponSlot < 2)
++		return;
++	const int32 clipSize = info->m_nAmountofAmmunition, rest = weapon.m_nAmmoTotal - weapon.m_nAmmoInClip;
++	if(rest >= 10000)	// for ever
++		return;
++	const int32 unit = type == 33 ? 10 : 1;
++	if(clipSize >= 2 && clipSize < 1000)
++		sprintf(s, "%d-%d", rest / unit, weapon.m_nAmmoInClip / unit);
++	else
++		sprintf(s, "%d", weapon.m_nAmmoTotal);
++}
++
++// Most have their icon in the textures of the model
++static void
++DrawWeaponIcon(int32 type, const CRect &r, const CRGBA &colour)
++{
++	const int32 model = CWeaponInfo::GetWeaponInfo((eWeaponType)type)->m_nModelId;
++	if(model <= 0 || type == 13){
++		CHud::Instance()->Sprites[type == 0 ? HUD_FIST : HUD_GREN_REM].Draw(r, colour, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f);
++		return;
++	}
++	const CBaseModelInfo *info = CModelInfo::GetModelInfo(model);
++	if(info == nil || info->m_texlistSlot < 0)
++		return;
++	const TexListDef *slot = CTexListStore::ms_pTexListPool->GetSlot(info->m_texlistSlot);
++	RslTexture *texture = slot && slot->texList ? RslTexListFindHashNamedTexture(slot->texList, info->m_nameKey) : nil;
++	if(texture == nil)
++		return;	// not loaded yet
++	CSprite2d sprite;
++	sprite.m_pTexture = texture;
++	sprite.Draw(r, colour, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f);
++	sprite.m_pTexture = nil;	// it is not ours
++}
++
++static void
++DrawWeapons(CPlayerPed *ped)
++{
++	Box(0.0f, STATUS_BOTTOM, WEAPONS_RIGHT, BUTTONS_TOP, PanelColour);
++	const bool usable = !ped->InVehicle() && !CDarkel::FrenzyOnGoing();
++	int32 n = 0;
++	for(int32 i = 0; i < TOTAL_WEAPON_SLOTS; i++){
++		if(!HasUsableWeapon(ped, i))
++			continue;
++		const CRect r = WeaponPlace(n++);
++		Box(r.left, r.top, r.right, r.bottom, i == ped->m_currentWeapon ? SelectedColour : ButtonColour);
++		const float middle = (r.left + r.right) / 2;
++		const uint8 bright = usable ? 255 : 110;
++		RslRenderStateSet(rslRENDERSTATEVERTEXALPHAENABLE, (void*)TRUE);
++		DrawWeaponIcon(ped->m_weapons[i].m_eWeaponType, CRect(middle - 40.0f, r.top + 2.0f, middle + 40.0f, r.top + 82.0f), CRGBA(bright, bright, bright, 255));
++		char s[32];
++		AmmoText(ped, i, s);
++		if(s[0])
++			PrintCentred(middle, r.bottom - 28.0f, 1.1f, cColour(255, 255, 255, 255), s);
++	}
++}
++
++static void
++DrawButton(float x1, float x2, int32 zone, const char *text)
++{
++	bool pressed = false;
++	for(int32 i = 0; i < NUM_TOUCHES; i++)
++		if(aFingers[i].down && aFingers[i].zone == zone)
++			pressed = true;
++	Box(x1 + 6.0f, BUTTONS_TOP + 8.0f, x2 - 6.0f, 760.0f, pressed ? PressedColour : ButtonColour);
++	PrintCentred((x1 + x2) / 2, BUTTONS_TOP + 24.0f, 2.0f, cColour(222, 222, 222, 255), text);
++}
++
++static void
++DrawPicture(CPlayerPed *ped)
++{
++	const float left = bBigMap ? 0.0f : WEAPONS_RIGHT;
++	CRadar::sView view;
++	view.big = bBigMap;
++	view.blips = bBigMap || Shown(ITEM_RADAR);
++	view.centre = BigMapCentre;
++	view.range = fBigMapRange;
++	view.x = (left + SCREEN_W) / 2;
++	view.y = MapMiddleY;
++	view.halfWidth = (SCREEN_W - left) / 2;
++	view.halfHeight = MapHalfHeight;
++	CRadar::Instance()->DrawView(view);
++
++	RslRenderStateSet(rslRENDERSTATEVERTEXALPHAENABLE, (void*)TRUE);
++	DrawStatus(ped);
++	if(!bBigMap)
++		DrawWeapons(ped);
++	Box(0.0f, BUTTONS_TOP, SCREEN_W, SCREEN_H, PanelColour);
++	DrawButton(0.0f, BUTTON_SPLIT, ZONE_BUTTON_MAP, bBigMap ? "CLOSE MAP" : "BIG MAP");
++	DrawButton(BUTTON_SPLIT, SCREEN_W, ZONE_BUTTON_PAUSE, cMenu::Instance()->IsActive() ? "RESUME" : "PAUSE");
++}
++
++// The drawing code of the game goes by the picture of the game: units, shape and size of it are exchanged for ours, and everything is put back
++static void
++DrawAll(CPlayerPed *ped)
++{
++	struct sFontState {
++		int32 style; float scale; bool wrap, proportional; uint32 justify; int32 border; cColour colour; cTextRect rect;
++	} font = { CFont::GetFontStyle(), CFont::GetScale(), CFont::GetWrap(), CFont::GetProportional(), CFont::GetJustify(), CFont::GetBorder(), CFont::GetColour(), CFont::GetRect() };
++	const float scaleX = CSprite2d::ScaleX, scaleY = CSprite2d::ScaleY;
++	const uint32 nearZ = CSprite2d::NearScreenZ;
++	const int32 halfColours = gHalfColours2D;
++	const bool fine = cVertex2D::fine, wide = cPreferences::Instance()->m_bWidescreen;
++	int32 wrapU, wrapV;
++	gGSDevice.GetWrap(wrapU, wrapV);
++
++	const sDisplayRect all = { 0.0f, 0.0f, (float)nWidth, (float)nHeight };
++	gOtherTarget = pPicture;
++	SetScissor(0, &all);
++	HudLayout(false);
++	CSprite2d::ScaleX = nWidth / SCREEN_W;
++	CSprite2d::ScaleY = nHeight / SCREEN_H;
++	CSprite2d::NearScreenZ = NEAR_SCREEN_Z;
++	gHalfColours2D = 1;
++	cVertex2D::fine = true;
++	cPreferences::Instance()->m_bWidescreen = false;	// for letters of their normal width
++
++	RslRenderStateSet(rslRENDERSTATEFOGENABLE, (void*)FALSE);
++	RslRenderStateSet(rslRENDERSTATEZTESTENABLE, (void*)FALSE);
++	RslRenderStateSet(rslRENDERSTATEZWRITEENABLE, (void*)FALSE);
++	RslRenderStateSet(rslRENDERSTATESRCBLEND, (void*)rslBLENDSRCALPHA);
++	RslRenderStateSet(rslRENDERSTATEDESTBLEND, (void*)rslBLENDINVSRCALPHA);
++	gGSDevice.SetWrap(0, 0);
++	DrawPicture(ped);
++
++	gGSDevice.SetWrap(wrapU, wrapV);
++	cPreferences::Instance()->m_bWidescreen = wide;
++	cVertex2D::fine = fine;
++	gHalfColours2D = halfColours;
++	CSprite2d::NearScreenZ = nearZ;
++	CSprite2d::ScaleX = scaleX;
++	CSprite2d::ScaleY = scaleY;
++	gOtherTarget = nil;
++	CFont::SetFontStyle(font.style);
++	CFont::SetScale(font.scale);
++	CFont::SetWrap(font.wrap);
++	CFont::SetProportional(font.proportional);
++	CFont::SetJustify(font.justify);
++	CFont::SetBorder(font.border);
++	CFont::SetColour(font.colour);
++	CFont::SetRect(font.rect);
++}
++
++void
++CSecondScreen::Render()
++{
++	const bool inGame = bInGame;
++	const uint32 now = Now();
++	bInGame = false;
++	if(!Exists())
++		return;
++	// pictures without the game when the menu opens and closes: leave ours
++	if(inGame)
++		nLastInGame = now;
++	else if(now - nLastInGame < 300)
++		return;
++	CPlayerPed *ped = inGame ? FindPlayerPed() : nil;
++	if(ped)
++		ProcessTouch(ped);
++	else{
++		// between games: start with the small map and no finger
++		Touch touches[NUM_TOUCHES];
++		ReadTouch(touches);
++		for(int32 i = 0; i < NUM_TOUCHES; i++)
++			aFingers[i].down = false;
++		bBigMap = bTurning = bTouchedPause = false;
++		nTouchedWeapon = -1;
++	}
++
++	if(now - nLastTime < 12)
++		return;
++	nLastTime = now;
++	gfx::ClearSurface(pPicture, 0x80000000, true);
++	if(ped)
++		DrawAll(ped);
++	gfx::ShowSecondScreen(pPicture);
++}
+diff --git a/src/extras/SecondScreenTouch.cpp b/src/extras/SecondScreenTouch.cpp
+new file mode 100644
+index 0000000..f487e63
+--- /dev/null
++++ b/src/extras/SecondScreenTouch.cpp
+@@ -0,0 +1,155 @@
++// The fingers on the second screen. No header of the game: those of the system do not go together with them
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include "secondscreentouch.h"
++#include "../skel/window.h"
++
++bool
++SecondScreenWanted()
++{
++	const char *e = getenv("RW_VK_SECOND_SCREEN");
++	return e && *e && strcmp(e, "0") != 0;
++}
++
++unsigned int SecondScreenClock() { return (unsigned int)(WindowClock() / CYCLES_PER_MS); }
++
++#ifdef __linux__
++
++#include <errno.h>
++#include <fcntl.h>
++#include <unistd.h>
++#include <sys/ioctl.h>
++#include <linux/input.h>
++
++static int fdTouch = -1;
++static struct { int min, max; } axes[2] = { { 0, 1023 }, { 0, 767 } };
++static struct { bool down, fresh; int at[2]; } slots[NUM_TOUCHES];
++static int slot;
++static bool lost;	// events: wait for the next complete state
++static bool swapAxes, turnX, turnY;
++
++static float Between01(float x) { return x < 0.0f ? 0.0f : x > 1.0f ? 1.0f : x; }
++
++static bool
++HasBit(const unsigned long *bits, int n) { return bits[n / (8*sizeof(long))] >> n % (8*sizeof(long)) & 1; }
++
++static bool
++ReadAxes(int fd)
++{
++	for(int i = 0; i < 2; i++){
++		struct input_absinfo info;
++		if(ioctl(fd, EVIOCGABS(i ? ABS_MT_POSITION_Y : ABS_MT_POSITION_X), &info) < 0 || info.maximum <= info.minimum)
++			return false;
++		axes[i].min = info.minimum;
++		axes[i].max = info.maximum;
++	}
++	return true;
++}
++
++static bool
++IsTouchScreen(int fd)
++{
++	unsigned long abs[ABS_CNT / (8*sizeof(long)) + 1] = {}, props[INPUT_PROP_CNT / (8*sizeof(long)) + 1] = {};
++	if(ioctl(fd, EVIOCGBIT(EV_ABS, sizeof(abs)), abs) < 0) return false;
++	if(!HasBit(abs, ABS_MT_POSITION_X) || !HasBit(abs, ABS_MT_POSITION_Y) || !HasBit(abs, ABS_MT_SLOT)) return false;
++	ioctl(fd, EVIOCGPROP(sizeof(props)), props);
++	return !HasBit(props, INPUT_PROP_POINTER);	// a touch pad
++}
++
++// Which fingers are down now, after events were lost
++static void
++ReadState()
++{
++	struct { __u32 code; __s32 value[64]; } mt;
++	static const int codes[] = { ABS_MT_TRACKING_ID, ABS_MT_POSITION_X, ABS_MT_POSITION_Y };
++	for(int c = 0; c < 3; c++){
++		memset(&mt, 0, sizeof(mt));
++		mt.code = codes[c];
++		if(ioctl(fdTouch, EVIOCGMTSLOTS(sizeof(mt)), &mt) < 0) return;
++		for(int i = 0; i < NUM_TOUCHES; i++)
++			if(c == 0) slots[i].down = mt.value[i] >= 0;
++			else slots[i].at[c - 1] = mt.value[i];
++	}
++	struct input_absinfo info;
++	if(ioctl(fdTouch, EVIOCGABS(ABS_MT_SLOT), &info) >= 0) slot = info.value;
++}
++
++void
++OpenTouch()
++{
++	sNormalFloats normal;
++	CloseTouch();
++	const char *map = getenv("SECOND_SCREEN_TOUCH_MAP"), *path = getenv("SECOND_SCREEN_TOUCH");
++	swapAxes = map && strchr(map, 's');
++	turnX = map && strchr(map, 'x');
++	turnY = map && strchr(map, 'y');
++	if(path){
++		fdTouch = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
++		if(fdTouch >= 0) ReadAxes(fdTouch);
++	}else for(int i = 0; i < 32 && fdTouch < 0; i++){
++		char name[32];
++		sprintf(name, "/dev/input/event%d", i);
++		int fd = open(name, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
++		if(fd < 0) continue;
++		if(IsTouchScreen(fd) && ReadAxes(fd)) fdTouch = fd;
++		else close(fd);
++	}
++	if(fdTouch < 0) fprintf(stderr, "second screen: no touch screen\n");
++	else fprintf(stderr, "second screen: touch %d..%d, %d..%d\n", axes[0].min, axes[0].max, axes[1].min, axes[1].max);
++}
++
++void
++CloseTouch()
++{
++	if(fdTouch >= 0) close(fdTouch);
++	fdTouch = -1;
++	memset(slots, 0, sizeof(slots));
++	slot = 0;
++	lost = false;
++}
++
++void
++ReadTouch(Touch *touches)
++{
++	sNormalFloats normal;
++	struct input_event events[64];
++	ssize_t n;
++	while(fdTouch >= 0 && (n = read(fdTouch, events, sizeof(events))) >= (ssize_t)sizeof(events[0]))
++		for(size_t i = 0; i < n / sizeof(events[0]); i++){
++			const struct input_event &e = events[i];
++			if(e.type == EV_SYN && e.code == SYN_DROPPED) lost = true;
++			else if(e.type == EV_SYN && e.code == SYN_REPORT && lost){
++				lost = false;
++				ReadState();
++			}
++			if(e.type != EV_ABS || lost) continue;
++			if(e.code == ABS_MT_SLOT) slot = e.value;
++			else if(slot >= 0 && slot < NUM_TOUCHES){
++				if(e.code == ABS_MT_TRACKING_ID){
++					slots[slot].down = e.value >= 0;
++					if(e.value >= 0) slots[slot].fresh = true;
++				}else if(e.code == ABS_MT_POSITION_X) slots[slot].at[0] = e.value;
++				else if(e.code == ABS_MT_POSITION_Y) slots[slot].at[1] = e.value;
++			}
++		}
++	for(int i = 0; i < NUM_TOUCHES; i++){
++		float at[2];
++		for(int k = 0; k < 2; k++)
++			at[k] = Between01((float)(slots[i].at[k] - axes[k].min) / (axes[k].max - axes[k].min));
++		if(swapAxes){ float t = at[0]; at[0] = at[1]; at[1] = t; }
++		touches[i].down = slots[i].down;
++		touches[i].fresh = slots[i].fresh;
++		touches[i].x = turnX ? 1.0f - at[0] : at[0];
++		touches[i].y = turnY ? 1.0f - at[1] : at[1];
++		slots[i].fresh = false;
++	}
++}
++
++#else
++
++void OpenTouch() {}
++void CloseTouch() {}
++void ReadTouch(Touch *touches) { for(int i = 0; i < NUM_TOUCHES; i++){ touches[i].down = touches[i].fresh = false; touches[i].x = touches[i].y = 0.0f; } }
++
++#endif
+diff --git a/src/extras/Settings.cpp b/src/extras/Settings.cpp
+index d769494..bb27a76 100644
+--- a/src/extras/Settings.cpp
++++ b/src/extras/Settings.cpp
+@@ -24,6 +24,8 @@ static struct sSetting {
+ 	{ "sharpscaling", "VCS_SHARPSCALING", 0, 0, 1 },
+ 	{ "tvsoftening", "VCS_TVSOFTENING", 0, 0, 1 },
+ 	{ "colours16bit", "VCS_COLOURS16BIT", 0, 0, 1 },
++	{ "upperhud", "VCS_UPPERHUD", 0, 0, 1 },
++	{ "touchspeed", "VCS_TOUCHSPEED", 2, 2, 4 },
+ };
+ static char gPath[600];
+ static bool gRealTime;
+diff --git a/src/extras/secondscreen.h b/src/extras/secondscreen.h
+new file mode 100644
+index 0000000..24e347a
+--- /dev/null
++++ b/src/extras/secondscreen.h
+@@ -0,0 +1,21 @@
++#pragma once
++
++// The lower screen of handhelds with two (librw's RW_VK_SECOND_SCREEN=1), with touch: the player's status, a map that follows
++// the player and turns the camera when a finger is drawn over it, the weapons, and a big map to look around in.
++// Without such a screen nothing here does anything.
++class CSecondScreen
++{
++public:
++	static bool bInGame;		// set for every picture that has a running game behind it
++
++	static bool Exists();		// the first question opens it
++	static bool HidesUpperHud();	// what is down here is not on the upper screen as well
++	static void Render();		// between two pictures
++	static void Shutdown();
++
++	// What the finger has turned since the last call, in radians, left and up being positive. True while a finger is on the map
++	static bool TurnCamera(float *beta, float *alpha);
++	// The weapon slot that was touched, -1: none. Asking takes it
++	static int TakeWeapon();
++	static bool TakePause();	// the button was touched
++};
+diff --git a/src/extras/secondscreentouch.h b/src/extras/secondscreentouch.h
+new file mode 100644
+index 0000000..aad207d
+--- /dev/null
++++ b/src/extras/secondscreentouch.h
+@@ -0,0 +1,19 @@
++#pragma once
++
++// Fingers on the second screen, straight from the kernel: SDL sees no touch screen on systems without udev, and wouldn't know
++// which of the two screens it belongs to. Positions are 0 to 1 from the top left corner.
++// SECOND_SCREEN_TOUCH=/dev/input/eventN chooses the device, SECOND_SCREEN_TOUCH_MAP has letters: s swaps the axes, then x and y
++// turn one round.
++enum { NUM_TOUCHES = 5 };
++struct Touch
++{
++	bool down;
++	bool fresh;	// put down since the last look
++	float x, y;
++};
++
++bool SecondScreenWanted();	// RW_VK_SECOND_SCREEN
++unsigned int SecondScreenClock();	// milliseconds, real ones
++void OpenTouch();
++void CloseTouch();
++void ReadTouch(Touch *touches);
+diff --git a/src/extras/settings.h b/src/extras/settings.h
+index 6ce2aa9..e21a9ff 100644
+--- a/src/extras/settings.h
++++ b/src/extras/settings.h
+@@ -13,6 +13,8 @@ enum eSetting {
+ 	SETTING_SHARPSCALING,	// 1: pixels with hard edges
+ 	SETTING_TVSOFTENING,	// (PS2) neighbouring lines are blended, as the video output does
+ 	SETTING_COLOURS16BIT,	// (PS2) dithered
++	SETTING_UPPERHUD,	// what the second screen shows is on the first one as well
++	SETTING_TOUCHSPEED,	// of the camera, on the second screen: TouchSpeed in SecondScreen.cpp
+ 	NUM_SETTINGS
+ };
+ enum { RESOLUTION_PS2, RESOLUTION_DOUBLE, RESOLUTION_SCREEN };	// 640 x 448, 1280 x 896, as many pixels as the window has
+diff --git a/src/fakersl/Display.cpp b/src/fakersl/Display.cpp
+index 9466fd5..25633db 100644
+--- a/src/fakersl/Display.cpp
++++ b/src/fakersl/Display.cpp
+@@ -547,6 +547,8 @@ GetSurface(uint32 address, uint32 width, uint32 height, bool make)
+ 	return s->surface;
+ }
+ 
++gfx::Surface *gOtherTarget;
++
+ gfx::State
+ MakeGfxState(int32 context, uint32 primitive)
+ {
+@@ -558,6 +560,10 @@ MakeGfxState(int32 context, uint32 primitive)
+ 	s.prim = primitive;
+ 	s.texture = c.texture;
+ 	s.textureSurface = c.surface;
++	if(gOtherTarget){
++		s.target = gOtherTarget;
++		return s;
++	}
+ 	uint32 page = c.frame & 0x1FF, width = (c.frame >> 16 & 63) * 64;
+ 	s.target = GetSurface(page << 11, 0, 0, true);
+ 	if(s.target == nil && width)	// the register was written directly
+diff --git a/src/fakersl/DrawImmediate.cpp b/src/fakersl/DrawImmediate.cpp
+index 0a665f9..13c6f41 100644
+--- a/src/fakersl/DrawImmediate.cpp
++++ b/src/fakersl/DrawImmediate.cpp
+@@ -119,7 +119,7 @@ AddVertices2D(int32 primitive, uint32 num, const cVertex2D *vertices, const uint
+ 	const float offsetY = (float)(uint32)(offset >> 32 & 0xFFFF) * (1.0f / 16.0f);
+ 	float scaleX, scaleY;	// half a pixel of those that are there
+ 	const uint64 frame = GetGsState().context[context].frame;
+-	gfx::GetSurfaceScale(GetSurface((uint32)(frame & 0x1FF) << 11, 0, 0, false), &scaleX, &scaleY);
++	gfx::GetSurfaceScale(gOtherTarget ? gOtherTarget : GetSurface((uint32)(frame & 0x1FF) << 11, 0, 0, false), &scaleX, &scaleY);
+ 	const float originX = inPixels ? -offsetX : 2048 - 320 - 0.5f / scaleX - offsetX;
+ 	const float originY = inPixels ? -offsetY : 2048 - 224 - 0.5f / scaleY - offsetY;
+ 	sScreenVertex *out = GetScreenVertices(num);
+diff --git a/src/fakersl/PictureManager.cpp b/src/fakersl/PictureManager.cpp
+index ba1c0f1..563d010 100644
+--- a/src/fakersl/PictureManager.cpp
++++ b/src/fakersl/PictureManager.cpp
+@@ -4,6 +4,7 @@
+ #include "fakersl.h"
+ #include "../extras/picturefiles.h"
+ #include "../extras/settings.h"
++#include "../extras/secondscreen.h"
+ #include "preferences.h"
+ #include "replay.h"
+ 
+@@ -193,6 +194,12 @@ NextPicture()
+ 	FollowWindow();
+ 	gfx::Surface *drawn = GetPicture(gScreen.drawnPage);
+ 	ResetGsContexts(gScreen.drawnPage, gScreen.depthPage);
++	if(CSecondScreen::Exists()){
++		const bool recording = PauseRecording();
++		CSecondScreen::Render();
++		ResumeRecording(recording);
++		ResetGsContexts(gScreen.drawnPage, gScreen.depthPage);
++	}
+ 	BeginRecording();
+ 	SubmitClear(drawn, (gScreen.clear & CLEAR_COLOUR) != 0, (gScreen.clear & CLEAR_DEPTH) != 0);
+ 	PlatformShowPicture();
+diff --git a/src/fakersl/Replay.cpp b/src/fakersl/Replay.cpp
+index 6d52945..f0bf963 100644
+--- a/src/fakersl/Replay.cpp
++++ b/src/fakersl/Replay.cpp
+@@ -82,6 +82,9 @@ void LaterDestroyMesh(gfx::Mesh *mesh) { if(mesh == nil) return; if(gRecording)
+ void LaterDestroyTexture(gfx::Texture *texture) { if(texture == nil) return; if(gRecording) gOldTextures.push_back(texture); else gfx::DestroyTexture(texture); }
+ void LaterDestroySurface(gfx::Surface *surface) { if(surface == nil) return; if(gRecording) gOldSurfaces.push_back(surface); else gfx::DestroySurface(surface); }
+ 
++bool PauseRecording() { const bool on = gRecording; gRecording = false; return on; }
++void ResumeRecording(bool on) { gRecording = on; }
++
+ static uintptr gThing, gKey;
+ static bool gMoves;
+ static float gMovePosition[3];
+diff --git a/src/fakersl/fakersl.h b/src/fakersl/fakersl.h
+index b9fc077..15d95a3 100644
+--- a/src/fakersl/fakersl.h
++++ b/src/fakersl/fakersl.h
+@@ -45,6 +45,7 @@ void DrawWorldVertices(uint32 primitive, const cVertex3D *vertices, uint32 numVe
+ // both work as in the original, also for the picture itself (GetDrawnPictureAddress). A picture is made when it is first drawn to.
+ // Address as in the functions of display.h: in words, page << 11.
+ gfx::Surface *GetSurface(uint32 address, uint32 width, uint32 height, bool make);
++extern gfx::Surface *gOtherTarget;	// not nil: all drawing goes there, whatever FRAME says, and its units are its pixels (the second screen)
+ uint32 WantedEffects();	// gfx::Effect, from the settings
+ void SetPictureRaster(uint32 width, uint32 height);	// pixels of the window for the 640 x 448 of the game: large pictures are made with as many
+ 
+diff --git a/src/fakersl/replay.h b/src/fakersl/replay.h
+index d5387d3..582dc8f 100644
+--- a/src/fakersl/replay.h
++++ b/src/fakersl/replay.h
+@@ -16,6 +16,8 @@ void LaterDestroyTexture(gfx::Texture *texture);
+ void LaterDestroySurface(gfx::Surface *surface);
+ 
+ void SetDrawnThing(const void *element, const float *position = nil, const float *scale = nil);	// the model that the next meshes belong to, nil: one that does not move. position, scale: of the model in its frame
++bool PauseRecording();			// what is drawn now is not part of the picture. For ResumeRecording: the state before
++void ResumeRecording(bool on);
+ void BeginRecording();			// a new picture starts
+ bool ReplayTick();			// the end of a tick: shows its pictures until the next one is due. false: no world in it, to be shown once
+ void ReplayOnce();			// draws what was kept as it is
+diff --git a/src/peds/PlayerPed.cpp b/src/peds/PlayerPed.cpp
+index f1cc213..32194de 100644
+--- a/src/peds/PlayerPed.cpp
++++ b/src/peds/PlayerPed.cpp
+@@ -51,6 +51,7 @@
+ #include "zones.h"
+ #include "garages.h"
+ #include "game.h"
++#include "../extras/secondscreen.h"
+ bool CPlayerPed::bDontAllowWeaponChange = false;	// 0x3D9034
+ static uint8 playerWeaponAccuracy = 95;	// 0x3D904C, name ours
+ static float attackButtonDecay = 0.94f;	// 0x3D9050, name ours
+@@ -1769,11 +1770,21 @@ CPlayerPed::ProcessPlayerWeapon(CPad *padUsed)
+ void
+ CPlayerPed::ProcessWeaponSwitch(CPad *padUsed)
+ {
++	int32 touched = CSecondScreen::TakeWeapon();
+ 	// a kill frenzy with the detonator grenades lets the player switch to the detonator
+ 	if (CDarkel::FrenzyOnGoing() && !(CDarkel::FrenzyOnGoing() && CDarkel::WeaponType == WEAPONTYPE_DETONATOR_GRENADE) || m_attachedTo)
+ 		goto switchDetectDone;
+ 
+ 	if (!m_pPointGunAt && !bDontAllowWeaponChange && GetWeapon()->GetWeaponType() != WEAPONTYPE_DETONATOR && GetPedState() != PED_DRIVING) {
++		if (touched >= 0 && touched < TOTAL_WEAPON_SLOTS && !CDarkel::FrenzyOnGoing()) {
++			int32 mode = TheCamera.PlayerWeaponMode.Mode;
++			if (mode != CCam::MODE_M16_1STPERSON && mode != CCam::MODE_M16_1STPERSON_RUNABOUT && mode != CCam::MODE_SNIPER && mode != CCam::MODE_SNIPER_RUNABOUT
++			 && mode != CCam::MODE_ROCKETLAUNCHER && mode != CCam::MODE_ROCKETLAUNCHER_RUNABOUT && mode != 46 && mode != 47
++			 && (touched == 0 || m_weapons[touched].GetWeaponType() != WEAPONTYPE_UNARMED && m_weapons[touched].HasWeaponAmmoToBeUsed())) {
++				m_nSelectedWepSlot = touched;
++				goto switchDetectDone;
++			}
++		}
+ 		if (padUsed->CycleWeaponRightJustDown() && !CDarkel::FrenzyOnGoing()) {
+ 			if (TheCamera.PlayerWeaponMode.Mode != CCam::MODE_M16_1STPERSON
+ 			 && TheCamera.PlayerWeaponMode.Mode != CCam::MODE_M16_1STPERSON_RUNABOUT
+diff --git a/src/renderer/FontDevice.cpp b/src/renderer/FontDevice.cpp
+index 0f0b48a..380841b 100644
+--- a/src/renderer/FontDevice.cpp
++++ b/src/renderer/FontDevice.cpp
+@@ -17,6 +17,7 @@ inline uint32 GetLogWidth(RslTexture *texture) { return texture->raster->log2Wid
+ inline uint32 GetLogHeight(RslTexture *texture) { return texture->raster->log2Height; }
+ #else
+ #include "../rw/gfx.h"
++extern gfx::Surface *gOtherTarget;	// fakersl.h
+ inline uint32 GetLogWidth(RslTexture *texture) { return gfx::GetTextureInfo(texture->raster)->logWidth; }
+ inline uint32 GetLogHeight(RslTexture *texture) { return gfx::GetTextureInfo(texture->raster)->logHeight; }
+ #endif
+@@ -118,6 +119,15 @@ void SetScissor(int32 x, int32 y, int32 w, int32 h)
+ 	rect.h = h * (448.0f / 272.0f);
+ 	rect.w = w * (640.0f / 480.0f);
+ 	REPLAY(HudClip(&rect.x, &rect.y, &rect.w, &rect.h);)
++#ifdef LCS_LIBRW
++	if(gOtherTarget){	// units and size of the second screen. Texts are not cut there
++		gfx::Word width, height;
++		gfx::GetSurfaceSize(gOtherTarget, &width, &height);
++		rect.x = rect.y = 0.0f;
++		rect.w = width;
++		rect.h = height;
++	}
++#endif
+ 	SetScissor(0, &rect);
+ 	SetScissor(1, &rect);
+ 	FlushState();
+diff --git a/src/renderer/Hud.cpp b/src/renderer/Hud.cpp
+index 1ae26f7..f3f938c 100644
+--- a/src/renderer/Hud.cpp
++++ b/src/renderer/Hud.cpp
+@@ -32,6 +32,7 @@ extern "C" int sprintf(char *str, const char *format, ...);
+ extern "C" int atoi(const char *str);
+ #include "display.h"
+ #include "game.h"
++#include "../extras/secondscreen.h"
+ inline TexListDef *GetTexList(int32 slot) { return CTexListStore::ms_pTexListPool->GetSlot(slot); }	// name ours
+ RslTexture *RslTexListFindHashNamedTexture(RslTexList *texList, uint32 key);
+ extern char gString[];
+@@ -39,7 +40,7 @@ extern uint16 gUString[];
+ 
+ #define PLAYERINFO CWorld::Players[CWorld::PlayerInFocus]
+ #define WIDESCREEN (cPreferences::Instance()->GetWidescreen())
+-#define SHOWHUD (cPreferences::Instance()->GetShowHud())
++#define SHOWHUD (cPreferences::Instance()->GetShowHud() && !CSecondScreen::HidesUpperHud())
+ struct sWeaponFilenames { const char *name, *mask; };
+ sWeaponFilenames WeaponFilenames[NUM_HUD_SPRITES] = {
+ 	{ "fist", "noMaskNeeded" }, { "brassk", "brasskA" }, { "screw", "screwA" }, { "golf", "golfA" }, { "nightstick", "nightstickA" }, { "knife", "knifeA" },
+@@ -350,7 +351,7 @@ CHud::Draw()
+ 				if(!unk_18)
+ 					DrawZoneName();
+ 				DrawVehicleName();
+-				if(m_ClockState == 1 && SHOWHUD)
++				if(m_ClockState == 1 && cPreferences::Instance()->GetShowHud())
+ 					DrawTime();
+ 				m_numClocks = 0;
+ 				m_numBigCounters = 0;
+@@ -855,7 +856,8 @@ CHud::DrawTime()
+ 		DMAudio.PlayFrontEndSound(168, 0);
+ 	gFreezeSound = 0;
+ 	sprintf(str, "%02d:%02d", CClock::ms_nGameClockHours, CClock::ms_nGameClockMinutes);
+-	DrawTimeAndCashNumbers(str, WIDESCREEN ? 386.0f : 373.0f, 17.0f, false);
++	if(!CSecondScreen::HidesUpperHud())
++		DrawTimeAndCashNumbers(str, WIDESCREEN ? 386.0f : 373.0f, 17.0f, false);
+ }
+ 
+ void
+@@ -1448,7 +1450,7 @@ CHud::DrawRadar()
+ 	if(!m_bDrawItem[ITEM_RADAR])
+ 		return;
+ 	if(RADAR_IS_ON){
+-		if(m_ItemToFlash != ITEM_RADAR || CTimer::GetFrameCounter() & 8){
++		if(!CSecondScreen::HidesUpperHud() && (m_ItemToFlash != ITEM_RADAR || CTimer::GetFrameCounter() & 8)){
+ 			RslRenderStateSet(rslRENDERSTATETEXTUREFILTER, (void*)rslFILTERLINEAR);
+ 			CRadar::Instance()->DrawMap();
+ 			CRadar::Instance();
+diff --git a/src/rw/gfx.cpp b/src/rw/gfx.cpp
+index be11e83..61dd368 100644
+--- a/src/rw/gfx.cpp
++++ b/src/rw/gfx.cpp
+@@ -1907,6 +1907,22 @@ GetWindowSize(Word *width, Word *height)
+ 	*width = w; *height = h;
+ }
+ 
++bool
++SecondScreenSize(Word *width, Word *height)
++{
++	int32 w = 0, h = 0;
++	if(!gl3::secondScreenSize(&w, &h) || w <= 0 || h <= 0) return false;
++	*width = w; *height = h;
++	return true;
++}
++
++void
++ShowSecondScreen(Surface *picture)
++{
++	SetTarget(nil);
++	gl3::showSecondScreen(picture->raster);
++}
++
+ void SetFullscreen(bool on) { if(gWindow && !gWholeScreen) SDL_SetWindowFullscreen(gWindow, on ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0); }
+ bool IsFullscreen() { return gWindow && (SDL_GetWindowFlags(gWindow) & SDL_WINDOW_FULLSCREEN) != 0; }
+ }
+diff --git a/src/rw/gfx.h b/src/rw/gfx.h
+index 4ce14f8..5d33d2b 100644
+--- a/src/rw/gfx.h
++++ b/src/rw/gfx.h
+@@ -142,6 +142,9 @@ void SetOutput(const Output &output);	// from the next EndFrame on
+ float GetScreenRate();	// pictures a second that the screen shows, 0: not known
+ void EndFrame(Surface *picture, bool vsync = false);	// shows it. vsync: waits for the screen
+ void GetWindowSize(Word *width, Word *height);	// in pixels
++// A second screen of the device, see vksecond.cpp of librw. false: there is none
++bool SecondScreenSize(Word *width, Word *height);
++void ShowSecondScreen(Surface *picture);	// before the EndFrame that it goes with
+ void SetFullscreen(bool on);
+ bool IsFullscreen();
+ struct Counters { Word draws, uploads, notSupported, copies, marks, targets, complete; };	// copies: whole pictures; marks: MarkAlpha; targets: changes of the target; complete: draws that the short shaders could not do
+diff --git a/src/skel/SdlWindow.cpp b/src/skel/SdlWindow.cpp
+index b92c1e2..c8bbbba 100644
+--- a/src/skel/SdlWindow.cpp
++++ b/src/skel/SdlWindow.cpp
+@@ -9,6 +9,8 @@
+ #include "sdlsound.h"
+ #include "situation.h"
+ #include "../extras/settings.h"
++#include "../extras/secondscreen.h"
++#include "../extras/secondscreentouch.h"
+ 
+ static bool gOpen, gQuit;
+ static bool gFocusLost, gMinimised;	// the program stands still as long as one of them is true
+@@ -19,6 +21,7 @@ void
+ WindowInit()
+ {
+ 	sNormalFloats normal;	// also for the threads that SDL and the driver start here
++	if(SecondScreenWanted()) SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");	// SecondScreen.cpp reads the fingers itself
+ #ifdef VCS_EMPTY_DEVICE	// otherwise RslEngineInit opens the window, because the objects of librw need their plugins first
+ 	gfx::InitParams params = { "GTA Vice City Stories", 640, 448, nullptr, false };
+ 	if(!gfx::Init(params))
+@@ -43,14 +46,20 @@ HandleEvent(const SDL_Event &event)
+ 	SkelInputEvent(&event);
+ 	if(event.type == SDL_QUIT)
+ 		gQuit = true;
+-	else if(event.type == SDL_WINDOWEVENT)
++	else if(event.type == SDL_WINDOWEVENT){
++		// there may be a second window, for the second screen: only one of the two has the focus, and nothing else that happens to it counts
++		static Uint32 ours = 0;
++		if(ours == 0) ours = event.window.windowID;	// the game's window is the first that is opened
++		const bool focus = event.window.event == SDL_WINDOWEVENT_FOCUS_LOST || event.window.event == SDL_WINDOWEVENT_FOCUS_GAINED;
++		if(event.window.windowID != ours && !focus) return;
+ 		switch(event.window.event){
+-		case SDL_WINDOWEVENT_FOCUS_LOST: gFocusLost = true; break;
++		case SDL_WINDOWEVENT_FOCUS_LOST: gFocusLost = SDL_GetKeyboardFocus() == nullptr; break;
+ 		case SDL_WINDOWEVENT_FOCUS_GAINED: gFocusLost = false; break;
+ 		case SDL_WINDOWEVENT_MINIMIZED: gMinimised = true; break;
+ 		case SDL_WINDOWEVENT_RESTORED:
+ 		case SDL_WINDOWEVENT_MAXIMIZED: gMinimised = false; break;
+ 		}
++	}
+ }
+ 
+ // The game wants the movements of the mouse, menus and other programs want the pointer
+@@ -111,6 +120,7 @@ WindowExit()
+ 	gOpen = false;
+ 	sNormalFloats normal;
+ 	SkelInputShutdown();
++	CSecondScreen::Shutdown();
+ 	gfx::Shutdown();
+ }
+ 
+diff --git a/vendor/librw/src/CMakeLists.txt b/vendor/librw/src/CMakeLists.txt
+index bcc03be..4b16ca1 100644
+--- a/vendor/librw/src/CMakeLists.txt
++++ b/vendor/librw/src/CMakeLists.txt
+@@ -191,6 +191,7 @@ if(LIBRW_PLATFORM_GL3 AND LIBRW_GL3_VULKAN)
+         vulkan/vkpipe.cpp
+         vulkan/vkimmed.cpp
+         vulkan/vkps2fx.cpp
++        vulkan/vksecond.cpp
+         vulkan/vkvma.cpp
+         vulkan/vkshader.cpp
+         vulkan/vkastc.cpp
+diff --git a/vendor/librw/src/gl/rwgl3.h b/vendor/librw/src/gl/rwgl3.h
+index a5a562c..11ebe7a 100644
+--- a/vendor/librw/src/gl/rwgl3.h
++++ b/vendor/librw/src/gl/rwgl3.h
+@@ -229,6 +229,11 @@ void setPS2OutputOnly(bool32 only);
+ void setPS2Menu(bool32 menu);
+ // The rest of this frame is a sharp overlay (HUD), as large as the picture in the window
+ void beginPS2Overlay(void);
++// A second screen (vksecond.cpp), only with RW_VK_SECOND_SCREEN and a device that has one. The size is that of the screen,
++// 0: there is none. The picture is a camera texture, drawn before the frame is shown and shown with it, unless the
++// screen is still busy with older ones
++bool32 secondScreenSize(int32 *width, int32 *height);
++void showSecondScreen(Raster *raster);
+ // PS2 effects over the finished picture (vkps2fx.cpp), with or without the mode above. The game calculates how strong
+ // each one is and asks getPS2Effects what the player wants to have; each costs a slow graphics chip time.
+ enum
+diff --git a/vendor/librw/src/vulkan/rwvkimpl.h b/vendor/librw/src/vulkan/rwvkimpl.h
+index 92d3d01..3b7f740 100644
+--- a/vendor/librw/src/vulkan/rwvkimpl.h
++++ b/vendor/librw/src/vulkan/rwvkimpl.h
+@@ -34,6 +34,14 @@ enum ShaderId {
+ 	SH_NUM
+ };
+ 
++// the second screen, vksecond.cpp
++struct SDL_Window *vkGameWindow(void);
++const char *vkSecondExtension(void);
++void vkCloseSecond(void);
++void vkForgetSecond(Raster *raster);
++bool vkRecordSecond(VkCommandBuffer cmd, int32 slot, VkSemaphore *wait, VkSemaphore *signal);
++void vkPresentSecond(void);
++
+ enum { VK_MAX_SHADERS = 128 };	// shader ids fit in 7 bits of the pipeline key
+ 
+ // Uniforms of a runtime compiled (GL style) shader live in one block at set 0
+diff --git a/vendor/librw/src/vulkan/vkcore.cpp b/vendor/librw/src/vulkan/vkcore.cpp
+index 4e6853c..0c61fc6 100644
+--- a/vendor/librw/src/vulkan/vkcore.cpp
++++ b/vendor/librw/src/vulkan/vkcore.cpp
+@@ -117,21 +117,28 @@ Core::beginCmd(VkCommandBuffer cmd)
+ }
+ 
+ VkResult
+-Core::submit(const VkCommandBuffer *cmds, uint32_t numCmds, VkPipelineStageFlags acquired, VkSemaphore signal)
++Core::submit(const VkCommandBuffer *cmds, uint32_t numCmds, VkPipelineStageFlags acquired, VkSemaphore signal,
++	VkSemaphore copyWait, VkSemaphore signal2)
+ {
+ 	VkSubmitInfo si = {};
+ 	si.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+ 	si.commandBufferCount = numCmds;
+ 	si.pCommandBuffers = cmds;
++	VkSemaphore waits[2], signals[2];
++	VkPipelineStageFlags stages[2];
+ 	if(acquired){
+-		si.waitSemaphoreCount = 1;
+-		si.pWaitSemaphores = &frame->acquireSem;
+-		si.pWaitDstStageMask = &acquired;
++		waits[si.waitSemaphoreCount] = frame->acquireSem;
++		stages[si.waitSemaphoreCount++] = acquired;
+ 	}
+-	if(signal){
+-		si.signalSemaphoreCount = 1;
+-		si.pSignalSemaphores = &signal;
++	if(copyWait){
++		waits[si.waitSemaphoreCount] = copyWait;
++		stages[si.waitSemaphoreCount++] = VK_PIPELINE_STAGE_TRANSFER_BIT;
+ 	}
++	if(signal) signals[si.signalSemaphoreCount++] = signal;
++	if(signal2) signals[si.signalSemaphoreCount++] = signal2;
++	si.pWaitSemaphores = waits;
++	si.pWaitDstStageMask = stages;
++	si.pSignalSemaphores = signals;
+ 	VkResult r = vkQueueSubmit(queue, 1, &si, frame->fence);
+ 	if(r == VK_SUCCESS)
+ 		frame->submitted = true;
+diff --git a/vendor/librw/src/vulkan/vkcore.h b/vendor/librw/src/vulkan/vkcore.h
+index 6ea06d2..4b9e279 100644
+--- a/vendor/librw/src/vulkan/vkcore.h
++++ b/vendor/librw/src/vulkan/vkcore.h
+@@ -99,7 +99,9 @@ struct Core
+ 	void freeGarbage(CoreFrame *f);
+ 	VkResult beginCmd(VkCommandBuffer cmd);
+ 	// The first command buffers run first. acquired: waits for the swapchain image at this stage.
+-	VkResult submit(const VkCommandBuffer *cmds, uint32_t numCmds, VkPipelineStageFlags acquired, VkSemaphore signal);
++	// copyWait: one more to wait for, before copies. signal2: one more to signal.
++	VkResult submit(const VkCommandBuffer *cmds, uint32_t numCmds, VkPipelineStageFlags acquired, VkSemaphore signal,
++		VkSemaphore copyWait = VK_NULL_HANDLE, VkSemaphore signal2 = VK_NULL_HANDLE);
+ 
+ 	// Coherent and mapped
+ 	VkResult createBuffer(VkDeviceSize size, VkBufferUsageFlags usage, bool readback, CoreBuffer *out);
+diff --git a/vendor/librw/src/vulkan/vkdevice.cpp b/vendor/librw/src/vulkan/vkdevice.cpp
+index 306f082..502a7db 100644
+--- a/vendor/librw/src/vulkan/vkdevice.cpp
++++ b/vendor/librw/src/vulkan/vkdevice.cpp
+@@ -64,6 +64,12 @@ static struct {
+ 	const char *winTitle;
+ } win;
+ 
++SDL_Window*
++vkGameWindow(void)
++{
++	return win.window;
++}
++
+ static void
+ addVideoMode(int displayIndex, int modeIndex)
+ {
+@@ -469,8 +475,12 @@ submitCmds(bool endOfFrame, bool present)
+ 		cmds[numCmds++] = up;
+ 		uploadRecording = false;
+ 	}
++	VkSemaphore secondWait = VK_NULL_HANDLE, secondReady = VK_NULL_HANDLE;
++	bool second = false;
+ 	if(cmdRecording){
+ 		endPass(endOfFrame);
++		if(endOfFrame && present)
++			second = vkRecordSecond(f->cmd, curFrame, &secondWait, &secondReady);
+ 		VKCHECK(vkEndCommandBuffer(f->cmd));
+ 		cmds[numCmds++] = f->cmd;
+ 		cmdRecording = false;
+@@ -481,7 +491,9 @@ submitCmds(bool endOfFrame, bool present)
+ 	acquireWaited |= acquired;
+ 	VKCHECK(core.submit(cmds, numCmds,
+ 		acquired ? VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT : 0,
+-		doPresent ? core.display.ready[curImage] : VK_NULL_HANDLE));
++		doPresent ? core.display.ready[curImage] : VK_NULL_HANDLE, secondWait, secondReady));
++	if(second)
++		vkPresentSecond();
+ 
+ 	if(doPresent){
+ 		breakLastFrame = breakThisFrame;
+@@ -1829,6 +1841,11 @@ startVulkan(void)
+ 	SDL_Vulkan_GetInstanceExtensions(w, &numExt, nil);
+ 	std::vector<const char*> exts(numExt);
+ 	SDL_Vulkan_GetInstanceExtensions(w, &numExt, exts.data());
++	if(const char *second = vkSecondExtension()){
++		bool there = false;
++		for(const char *e : exts) there |= strcmp(e, second) == 0;
++		if(!there) exts.push_back(second);
++	}
+ 	std::vector<const char*> layers;
+ 	const char *val = getenv("RW_VK_VALIDATE");
+ 	if(val && atoi(val)){
+@@ -2197,6 +2214,7 @@ static int
+ stopVulkan(void)
+ {
+ 	VkDevice dev = vkGlobals.device;
++	vkCloseSecond();
+ 	destroySwapchainResources();
+ 	vmaDestroyBuffer(vkGlobals.allocator, vkGlobals.dummyVbuf, vkGlobals.dummyValloc);
+ 	core.close();
+diff --git a/vendor/librw/src/vulkan/vkraster.cpp b/vendor/librw/src/vulkan/vkraster.cpp
+index fed96e7..c10889b 100644
+--- a/vendor/librw/src/vulkan/vkraster.cpp
++++ b/vendor/librw/src/vulkan/vkraster.cpp
+@@ -996,6 +996,7 @@ destroyNativeRaster(void *object, int32 offset, int32)
+ 	Raster *raster = (Raster*)object;
+ 	Gl3Raster *natras = PLUGINOFFSET(Gl3Raster, object, offset);
+ 	evictRaster(raster);
++	vkForgetSecond(raster);
+ 	if(natras->vk){
+ 		destroyImage(natras->vk);
+ 		natras->vk = nil;
+diff --git a/vendor/librw/src/vulkan/vksecond.cpp b/vendor/librw/src/vulkan/vksecond.cpp
+new file mode 100644
+index 0000000..aeb31a2
+--- /dev/null
++++ b/vendor/librw/src/vulkan/vksecond.cpp
+@@ -0,0 +1,302 @@
++// A second screen (RW_VK_SECOND_SCREEN=1), for handhelds with two panels: the game draws into a camera texture and hands
++// it over, the frame's submission copies it to a swapchain of its own. It belongs to a second window, on the first display
++// that the game's window isn't on. RW_VK_SECOND_SCREEN=headless: a headless surface instead, for drivers that know no
++// display, where a layer shows both pictures.
++// Never waits: while the screen is still busy with the last pictures, a new one isn't taken.
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <vector>
++
++#include "../rwbase.h"
++#include "../rwerror.h"
++#include "../rwplg.h"
++#include "../rwpipeline.h"
++#include "../rwobjects.h"
++#include "../rwengine.h"
++
++#ifdef RW_VULKAN
++
++#include <SDL.h>
++#include <SDL_vulkan.h>
++
++#include "rwvkimpl.h"
++
++#define PLUGIN_ID 0
++
++namespace rw {
++namespace gl3 {
++
++static struct {
++	bool tried;
++	SDL_Window *window;
++	VkSurfaceKHR surface;
++	VkSwapchainKHR chain;
++	VkExtent2D extent;
++	std::vector<VkImage> images;
++	std::vector<VkSemaphore> ready;		// copied to, one per image
++	VkSemaphore acquired[VK_NUM_FRAMES];
++	Raster *wanted;		// for the frame that is recorded now
++	uint32 image;
++} second;
++
++static bool
++secondHeadless(void)
++{
++	const char *e = getenv("RW_VK_SECOND_SCREEN");
++	return e && strcmp(e, "headless") == 0;
++}
++
++static bool
++secondWanted(void)
++{
++	const char *e = getenv("RW_VK_SECOND_SCREEN");
++	return e && (atoi(e) || secondHeadless());
++}
++
++// The instance needs this extension for a headless one. nil: not wanted, or not there
++const char*
++vkSecondExtension(void)
++{
++	if(!secondHeadless())
++		return nil;
++	uint32 n = 0;
++	vkEnumerateInstanceExtensionProperties(nil, &n, nil);
++	std::vector<VkExtensionProperties> props(n);
++	vkEnumerateInstanceExtensionProperties(nil, &n, props.data());
++	for(VkExtensionProperties &p : props)
++		if(strcmp(p.extensionName, VK_EXT_HEADLESS_SURFACE_EXTENSION_NAME) == 0)
++			return VK_EXT_HEADLESS_SURFACE_EXTENSION_NAME;
++	return nil;
++}
++
++static void
++destroyChain(void)
++{
++	for(VkSemaphore s : second.ready) vkDestroySemaphore(vkGlobals.device, s, nil);
++	second.ready.clear();
++	for(VkSemaphore &s : second.acquired){
++		if(s) vkDestroySemaphore(vkGlobals.device, s, nil);
++		s = VK_NULL_HANDLE;
++	}
++	if(second.chain) vkDestroySwapchainKHR(vkGlobals.device, second.chain, nil);
++	second.chain = VK_NULL_HANDLE;
++	second.images.clear();
++}
++
++static bool
++makeHeadlessSurface(void)
++{
++	PFN_vkCreateHeadlessSurfaceEXT create = !vkSecondExtension() ? nil : (PFN_vkCreateHeadlessSurfaceEXT)
++		vkGetInstanceProcAddr(vkGlobals.instance, "vkCreateHeadlessSurfaceEXT");
++	if(create == nil)
++		return false;
++	VkHeadlessSurfaceCreateInfoEXT hi = {};
++	hi.sType = VK_STRUCTURE_TYPE_HEADLESS_SURFACE_CREATE_INFO_EXT;
++	return create(vkGlobals.instance, &hi, nil, &second.surface) == VK_SUCCESS;
++}
++
++static bool
++makeWindowSurface(void)
++{
++	SDL_Window *game = vkGameWindow();
++	int display = SDL_GetWindowDisplayIndex(game) == 0 ? 1 : 0;
++	SDL_Rect r;
++	if(SDL_GetNumVideoDisplays() < 2 || SDL_GetDisplayBounds(display, &r) != 0)
++		return false;
++	// the game stays there when the other window is touched, and touches are no mouse
++	SDL_SetHint(SDL_HINT_VIDEO_MINIMIZE_ON_FOCUS_LOSS, "0");
++	SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
++	second.window = SDL_CreateWindow(SDL_GetWindowTitle(game), r.x, r.y, r.w, r.h,
++		SDL_WINDOW_VULKAN | SDL_WINDOW_BORDERLESS | SDL_WINDOW_FULLSCREEN_DESKTOP | SDL_WINDOW_SKIP_TASKBAR);
++	if(second.window == nil)
++		return false;
++	SDL_RaiseWindow(game);
++	return SDL_Vulkan_CreateSurface(second.window, vkGlobals.instance, &second.surface);
++}
++
++static bool
++makeChain(void)
++{
++	if(!(secondHeadless() ? makeHeadlessSurface() : makeWindowSurface()))
++		return false;
++	VkBool32 can = VK_FALSE;
++	VkSurfaceCapabilitiesKHR caps;
++	if(vkGetPhysicalDeviceSurfaceSupportKHR(vkGlobals.physDevice, vkGlobals.queueFamily, second.surface, &can) != VK_SUCCESS || !can ||
++	   vkGetPhysicalDeviceSurfaceCapabilitiesKHR(vkGlobals.physDevice, second.surface, &caps) != VK_SUCCESS ||
++	   !(caps.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_DST_BIT))
++		return false;
++	uint32 n = 0;
++	vkGetPhysicalDeviceSurfaceFormatsKHR(vkGlobals.physDevice, second.surface, &n, nil);
++	std::vector<VkSurfaceFormatKHR> formats(n);
++	vkGetPhysicalDeviceSurfaceFormatsKHR(vkGlobals.physDevice, second.surface, &n, formats.data());
++	VkSwapchainCreateInfoKHR sci = {};
++	sci.sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR;
++	sci.surface = second.surface;
++	for(VkSurfaceFormatKHR &f : formats)
++		if(f.format == VK_FORMAT_B8G8R8A8_UNORM || f.format == VK_FORMAT_R8G8B8A8_UNORM){
++			sci.imageFormat = f.format;
++			sci.imageColorSpace = f.colorSpace;
++			break;
++		}
++	if(sci.imageFormat == VK_FORMAT_UNDEFINED)
++		return false;
++	sci.minImageCount = caps.minImageCount + 1;
++	if(caps.maxImageCount && sci.minImageCount > caps.maxImageCount) sci.minImageCount = caps.maxImageCount;
++	// the size is the screen's; a surface without one takes any and is given the largest
++	sci.imageExtent = caps.currentExtent.width == 0xFFFFFFFF ? caps.maxImageExtent : caps.currentExtent;
++	if(caps.currentExtent.width == 0xFFFFFFFF && second.window){
++		int w, h;
++		SDL_Vulkan_GetDrawableSize(second.window, &w, &h);
++		sci.imageExtent.width = w;
++		sci.imageExtent.height = h;
++	}
++	if(sci.imageExtent.width == 0 || sci.imageExtent.height == 0 || sci.imageExtent.width > 4096 || sci.imageExtent.height > 4096)
++		return false;
++	sci.imageArrayLayers = 1;
++	sci.imageUsage = VK_IMAGE_USAGE_TRANSFER_DST_BIT;
++	sci.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
++	sci.preTransform = caps.currentTransform;
++	sci.compositeAlpha = (caps.supportedCompositeAlpha & VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR) ?
++		VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR : VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR;
++	sci.presentMode = VK_PRESENT_MODE_FIFO_KHR;
++	sci.clipped = VK_TRUE;
++	if(vkCreateSwapchainKHR(vkGlobals.device, &sci, nil, &second.chain) != VK_SUCCESS){
++		second.chain = VK_NULL_HANDLE;
++		return false;
++	}
++	second.extent = sci.imageExtent;
++	vkGetSwapchainImagesKHR(vkGlobals.device, second.chain, &n, nil);
++	second.images.resize(n);
++	vkGetSwapchainImagesKHR(vkGlobals.device, second.chain, &n, second.images.data());
++	VkSemaphoreCreateInfo si = {};
++	si.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
++	second.ready.resize(n);
++	for(VkSemaphore &s : second.ready) VKCHECK(vkCreateSemaphore(vkGlobals.device, &si, nil, &s));
++	for(VkSemaphore &s : second.acquired) VKCHECK(vkCreateSemaphore(vkGlobals.device, &si, nil, &s));
++	return true;
++}
++
++// The device is idle
++void
++vkCloseSecond(void)
++{
++	destroyChain();
++	if(second.surface) vkDestroySurfaceKHR(vkGlobals.instance, second.surface, nil);
++	second.surface = VK_NULL_HANDLE;
++	if(second.window) SDL_DestroyWindow(second.window);
++	second.window = nil;
++	second.wanted = nil;
++	second.tried = false;
++}
++
++bool32
++secondScreenSize(int32 *width, int32 *height)
++{
++	if(!second.tried){
++		second.tried = true;
++		if(secondWanted() && !makeChain()){
++			fprintf(stderr, "librw vulkan: no second screen\n");
++			vkCloseSecond();
++			second.tried = true;
++		}
++		if(second.chain)
++			fprintf(stderr, "librw vulkan: second screen %ux%u\n", second.extent.width, second.extent.height);
++	}
++	if(second.chain == VK_NULL_HANDLE)
++		return 0;
++	*width = second.extent.width;
++	*height = second.extent.height;
++	return 1;
++}
++
++void
++showSecondScreen(Raster *raster)
++{
++	second.wanted = raster;
++}
++
++void
++vkForgetSecond(Raster *raster)
++{
++	if(second.wanted == raster) second.wanted = nil;
++}
++
++// Copies the picture at the end of the frame's commands, outside a render pass. False: nothing to show
++bool
++vkRecordSecond(VkCommandBuffer cmd, int32 slot, VkSemaphore *wait, VkSemaphore *signal)
++{
++	Raster *raster = second.wanted;
++	second.wanted = nil;
++	if(raster == nil || second.chain == VK_NULL_HANDLE)
++		return false;
++	VkRasterData *vr = GETGL3RASTEREXT(raster)->vk;
++	if(vr == nil || vr->pending || vr->layout != VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL)
++		return false;
++	VkResult r = vkAcquireNextImageKHR(vkGlobals.device, second.chain, 0, second.acquired[slot], VK_NULL_HANDLE, &second.image);
++	if(r != VK_SUCCESS && r != VK_SUBOPTIMAL_KHR)
++		return false;
++
++	VkImageMemoryBarrier b[2] = {};
++	for(int i = 0; i < 2; i++){
++		b[i].sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
++		b[i].srcQueueFamilyIndex = b[i].dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
++		b[i].subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
++	}
++	b[0].image = vr->image;
++	b[0].srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
++	b[0].dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
++	b[0].oldLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
++	b[0].newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
++	b[1].image = second.images[second.image];
++	b[1].dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
++	b[1].oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
++	b[1].newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
++	vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT |
++		VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nil, 0, nil, 2, b);
++
++	VkImageBlit blit = {};
++	blit.srcSubresource = blit.dstSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
++	blit.srcOffsets[1] = { (int32)vr->width, (int32)vr->height, 1 };
++	blit.dstOffsets[1] = { (int32)second.extent.width, (int32)second.extent.height, 1 };
++	bool same = (uint32)vr->width == second.extent.width && (uint32)vr->height == second.extent.height;
++	vkCmdBlitImage(cmd, b[0].image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, b[1].image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
++		1, &blit, same ? VK_FILTER_NEAREST : VK_FILTER_LINEAR);
++
++	b[0].srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
++	b[0].dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
++	b[0].oldLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
++	b[0].newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
++	b[1].srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
++	b[1].dstAccessMask = 0;
++	b[1].oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
++	b[1].newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
++	vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT |
++		VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, 0, 0, nil, 0, nil, 2, b);
++	*wait = second.acquired[slot];
++	*signal = second.ready[second.image];
++	return true;
++}
++
++// After the submission that has the copy
++void
++vkPresentSecond(void)
++{
++	VkPresentInfoKHR pi = {};
++	pi.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
++	pi.waitSemaphoreCount = 1;
++	pi.pWaitSemaphores = &second.ready[second.image];
++	pi.swapchainCount = 1;
++	pi.pSwapchains = &second.chain;
++	pi.pImageIndices = &second.image;
++	VkResult r = vkQueuePresentKHR(vkGlobals.queue, &pi);
++	if(r != VK_SUCCESS && r != VK_SUBOPTIMAL_KHR){
++		static bool warned;
++		if(!warned){ fprintf(stderr, "librw vulkan: second screen: %d\n", r); warned = true; }
++	}
++}
++
++}
++}
++
++#endif

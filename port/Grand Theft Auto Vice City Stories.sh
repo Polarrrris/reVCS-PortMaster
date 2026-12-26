@@ -43,6 +43,13 @@ if [ ! -f "$VCS_DATA/MAIN.SCM" ] || { [ ! -d "$VCS_DATA/AUDIO/MUSIC" ] && [ ! -d
   disc_import || { pm_finish; exit 1; }
 fi
 
+# Two built-in panels: the map, the weapons and a touch camera on the second one. A television doesn't count
+PANELS=0
+for panel in /sys/class/drm/card*-{DSI,eDP,LVDS,DPI}-*/status; do
+  [ "$(cat "$panel" 2>/dev/null)" = connected ] && PANELS=$((PANELS + 1))
+done
+[ $PANELS -ge 2 ] && export RW_VK_SECOND_SCREEN=${RW_VK_SECOND_SCREEN:-1}
+
 $GPTOKEYB "reVCS" &
 pm_platform_helper "$GAMEDIR/reVCS"
 ./reVCS
