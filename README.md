@@ -46,11 +46,3 @@ cp build-arm64/reVCS /path/to/reVCS-PortMaster/port/gtavcs/	# aarch64-linux-gnu-
 ```
 
 This uses Docker with a Debian 13 cross compiler.
-
-## 繁體中文說明
-
-這是 [reVCS](https://github.com/Polarrrris/reVCS)（《GTA：Vice City Stories》PS2 版的反編譯專案）的 PortMaster 掌機包，為 R36S 製作。不含遊戲資料，請自備美版 PS2 光碟（SLUS-21590）。
-
-**安裝**：從 [Releases](../../releases) 下載 `gtavcs.zip`，解壓縮到 `roms/ports/`（或透過 [PortMaster-Ports](https://github.com/Polarrrris/PortMaster-Ports) 來源用 PortMaster 安裝），再把自己的美版光碟映像（`.iso` 或較小的 `.chd`，檔名不限）放進 `roms/ports/gtavcs/`，從 Ports 啟動。第一次啟動會從映像取出遊戲檔案，需要幾分鐘和另外 2.1 GB 空間，完成後可以刪掉映像。
-
-已在 R36S 上實際玩過，市區約每秒 40 到 50 張畫面；其他機型尚未測試。遊戲邏輯為每秒 30 次，中間的畫面由補幀產生。暫停選單的 Display → PS2 GRAPHICS 可以開關 PS2 畫面效果（光暈最吃效能），並調整幀率、解析度與螢幕比例；幀率設成 30 就不補幀。設定存在 `gtavcs/saves/settings.txt`。
