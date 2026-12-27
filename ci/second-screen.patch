@@ -109,7 +109,7 @@ index a78debb..24ac0a1 100644
  		Alpha = AlphaMax;
  		AlphaSpeed = 0.0f;
 diff --git a/src/core/Frontend.cpp b/src/core/Frontend.cpp
-index 5cc2104..6570532 100644
+index d10f6f4..13e8963 100644
 --- a/src/core/Frontend.cpp
 +++ b/src/core/Frontend.cpp
 @@ -29,6 +29,7 @@
@@ -132,7 +132,7 @@ index 5cc2104..6570532 100644
  		if(!IsActive()){
  			m_bControllerMessage = false;
 diff --git a/src/core/Main.cpp b/src/core/Main.cpp
-index 00c27a4..4aa0d49 100644
+index f37fbca..6f42077 100644
 --- a/src/core/Main.cpp
 +++ b/src/core/Main.cpp
 @@ -66,6 +66,7 @@
@@ -152,7 +152,7 @@ index 00c27a4..4aa0d49 100644
  	}
  	if(gbStartNewGame){
 diff --git a/src/core/Radar.cpp b/src/core/Radar.cpp
-index e3db981..be54df7 100644
+index 4536131..43982b4 100644
 --- a/src/core/Radar.cpp
 +++ b/src/core/Radar.cpp
 @@ -54,6 +54,7 @@ static RslTexList *gNativeRadarTiles[4];	// made from gRadarTiles
@@ -436,97 +436,87 @@ index 213b220..3470076 100644
  	CRadar();
  	virtual ~CRadar() {}	// 0x471A90
  	void BlipIsBeingReplaced() {}
+diff --git a/src/extras/GraphicsRows.cpp b/src/extras/GraphicsRows.cpp
+index 1bf2947..06a000a 100644
+--- a/src/extras/GraphicsRows.cpp
++++ b/src/extras/GraphicsRows.cpp
+@@ -11,7 +11,9 @@ const sGraphicsPage gGraphicsPages[NUM_GRAPHICS_PAGES] = {
+ 		{ OWN_FRAMERATE, "OWN_FPS", { "OWN_30", "OWN_40", "OWN_60", "OWN_90", "OWN_120", "OWN_SCR" }, NUM_SETTINGS, false },
+ 		{ OWN_SCALING, "OWN_SCL", { "OWN_SMO", "OWN_SHA" }, SETTING_SHARPSCALING, false },
+ 		{ OWN_SHADERS, "OWN_SHD", { "OWN_CPL", "OWN_SIM" }, SETTING_SIMPLE, false },
+-	}, 5 },
++		{ OWN_UPPERHUD, "OWN_UHD", { "FEM_OFF", "FEM_ON" }, SETTING_UPPERHUD, false },	// from here on: FIRST_SECOND_ROW
++		{ OWN_TOUCHSPEED, "OWN_TCH", { "OWN_T0", "OWN_T1", "OWN_T2", "OWN_T3", "OWN_T4" }, SETTING_TOUCHSPEED, false },
++	}, 7 },
+ 	{ "OWN_TIT", "OWN_PS2", {
+ 		{ OWN_PS2GRAPHICS, "OWN_PS2", { "FEM_OFF", "FEM_ON" }, SETTING_PS2GRAPHICS, false },
+ 		{ OWN_PS2RESOLUTION, "OWN_PRS", { "FEM_OFF", "OWN_448" }, SETTING_PS2RESOLUTION, true },
+@@ -114,6 +116,9 @@ FindOwnText(const char *key)
+ 		{ "OWN_TRL", "TRAILS", "TRAINEES", "NACHZIEHEN", "SCIE", "ESTELAS" },
+ 		{ "OWN_SMO", "SMOOTH", "LISSE", "WEICH", "MORBIDA", "SUAVE" },
+ 		{ "OWN_SHA", "SHARP", "NETTE", "SCHARF", "NITIDA", "N\315TIDO" },
++		{ "OWN_UHD", "HUD ON BOTH SCREENS", "HUD SUR LES DEUX ECRANS", "HUD AUF BEIDEN SCHIRMEN", "HUD SU ENTRAMBI", "HUD EN AMBAS PANTALLAS" },
++		{ "OWN_TCH", "TOUCH CAMERA SPEED", "VITESSE CAMERA TACTILE", "TOUCH-KAMERATEMPO", "VELOCITA TOUCH", "VELOCIDAD T\301CTIL" },
++		{ "OWN_T0", "50%" }, { "OWN_T1", "75%" }, { "OWN_T2", "100%" }, { "OWN_T3", "150%" }, { "OWN_T4", "200%" },
+ 		{ "OWN_43", "4:3" }, { "OWN_448", "640 X 448" }, { "OWN_R0", "" }, { "OWN_R1", "" }, { "OWN_R2", "" },	// R0 to R2: worked out for this window
+ 		{ "OWN_30", "30" }, { "OWN_40", "40" }, { "OWN_60", "60" }, { "OWN_90", "90" }, { "OWN_120", "120" },
+ 	};
 diff --git a/src/extras/MenuRows.cpp b/src/extras/MenuRows.cpp
-index a988ad2..8701a3b 100644
+index 13b3199..24f2c5e 100644
 --- a/src/extras/MenuRows.cpp
 +++ b/src/extras/MenuRows.cpp
-@@ -7,18 +7,20 @@
+@@ -7,6 +7,7 @@
  #include "preferences.h"
  #include "dmaudio.h"
  #include "settings.h"
 +#include "secondscreen.h"
  #include "menurows.h"
  
- static const char OWN_PAGE[] = "PS2_GRAPHICS_PAGE", DISPLAY[] = "DISPLAY_PAGE", ENTRY[] = "ps2_graphics_MI", ABOVE[] = "Trails_MI", BELOW[] = "screen_pos_MI";
- 
- // ----- the rows
--enum { OWN_PS2GRAPHICS = FIRST_OWN_PREFERENCE, OWN_FRAMERATE, OWN_RESOLUTION, OWN_SHAPE, OWN_SCALING, OWN_SOFTENING, OWN_COLOURS16, OWN_GLOW, OWN_FILTER, OWN_ORIGINAL };
-+enum { OWN_PS2GRAPHICS = FIRST_OWN_PREFERENCE, OWN_FRAMERATE, OWN_RESOLUTION, OWN_SHAPE, OWN_SCALING, OWN_SOFTENING, OWN_COLOURS16, OWN_GLOW, OWN_FILTER, OWN_UPPERHUD, OWN_TOUCHSPEED, OWN_ORIGINAL };
- static const struct sRow {
- 	int32 option;
- 	const char *label;
- 	const char *choices[7];
- 	eSetting setting;	// NUM_SETTINGS: not simply the value of one
- 	bool needsPs2;		// dark and without effect while PS2 graphics are off
-+	bool needsSecond;	// only there with a second screen
- } gRows[] = {
- 	{ OWN_PS2GRAPHICS, "OWN_PS2", { "FEM_OFF", "FEM_ON" }, SETTING_PS2GRAPHICS, false },
- 	{ OWN_FRAMERATE, "OWN_FPS", { "OWN_30", "OWN_40", "OWN_60", "OWN_90", "OWN_120", "OWN_SCR" }, NUM_SETTINGS, false },
-@@ -29,6 +31,8 @@ static const struct sRow {
- 	{ OWN_COLOURS16, "OWN_DTH", { "FEM_OFF", "FEM_ON" }, SETTING_COLOURS16BIT, true },
- 	{ OWN_GLOW, "OWN_GLW", { "FEM_OFF", "FEM_ON" }, SETTING_GLOW, true },
- 	{ OWN_FILTER, "OWN_FLT", { "FEM_OFF", "FEM_ON" }, SETTING_COLOURFILTER, true },
-+	{ OWN_UPPERHUD, "OWN_UHD", { "FEM_OFF", "FEM_ON" }, SETTING_UPPERHUD, false, true },
-+	{ OWN_TOUCHSPEED, "OWN_TCH", { "OWN_T0", "OWN_T1", "OWN_T2", "OWN_T3", "OWN_T4" }, SETTING_TOUCHSPEED, false, true },
- 	{ OWN_ORIGINAL, nil, { "OWN_ORG" }, NUM_SETTINGS, false },
- };
- enum { NUM_ROWS = ARRAY_SIZE(gRows) };
-@@ -184,15 +188,20 @@ MakeOwnPage()
+ static const char DISPLAY[] = "DISPLAY_PAGE", LAST[] = "screen_pos_MI";
+@@ -143,6 +144,7 @@ MakeOwnPage(int32 which)
+ {
+ 	enum { TOP = 44, BOTTOM = 192, WIDTH = 220 };
+ 	const sGraphicsPage &g = gGraphicsPages[which];
++	const int32 num = which == PAGE_GRAPHICS && !CSecondScreen::Exists() ? (int32)FIRST_SECOND_ROW : g.num;
+ 	cMenuPage *page = new cMenuPage("DspPg_US");
+ 	cMultiStateMenuItem *normal = FindRow(page, "Subtitles_MI"), *centred = FindRow(page, LAST), *title = FindRow(page, "UnNamed Asset4");
+ 	if(normal == nil || centred == nil || title == nil){
+@@ -150,7 +152,7 @@ MakeOwnPage(int32 which)
  		return nil;
  	}
- 	cOwnMenuItem *rows[NUM_ROWS];
--	for(int32 i = 0; i < NUM_ROWS; i++){
--		const sRow &r = gRows[i];
-+	const sRow *shown[NUM_ROWS];
-+	int32 num = 0;
-+	for(const sRow &r : gRows)
-+		if(!r.needsSecond || CSecondScreen::Exists())
-+			shown[num++] = &r;
+ 	cOwnMenuItem *rows[MAX_GRAPHICS_ROWS];
+-	for(int32 i = 0; i < g.num; i++){
 +	for(int32 i = 0; i < num; i++){
-+		const sRow &r = *shown[i];
+ 		const sGraphicsRow &r = g.rows[i];
  		cOwnMenuItem *row = rows[i] = new cOwnMenuItem;
  		CopyLook(row, r.label ? normal : centred);
- 		row->m_needsPs2 = r.needsPs2;
+@@ -158,7 +160,7 @@ MakeOwnPage(int32 which)
  		row->m_bright = row->m_colour;
  		row->m_brightFocus = row->m_focusColour;
- 		row->m_name = _STL::string(RowName(i));
--		row->m_y = TOP + (BOTTOM - TOP) * i / (NUM_ROWS - 1);
+ 		row->m_name = _STL::string(RowName(which, i));
+-		row->m_y = TOP + (BOTTOM - TOP) * i / (g.num - 1);
 +		row->m_y = TOP + (BOTTOM - TOP) * i / (num - 1);
  		row->m_option = r.option;
  		if(r.label){
  			row->m_width = WIDTH;
-@@ -204,8 +213,8 @@ MakeOwnPage()
+@@ -173,7 +175,7 @@ MakeOwnPage(int32 which)
  			row->m_choices.push_back(_STL::string(r.choices[k]));
  			row->m_numChoices++;
  		}
--		Go(row, TRIGGER_UP_PRESSED, ACTION_HIGHLIGHT_ELEMENT_BY_NAME, RowName((i + NUM_ROWS - 1) % NUM_ROWS));
--		Go(row, TRIGGER_DOWN_PRESSED, ACTION_HIGHLIGHT_ELEMENT_BY_NAME, RowName((i + 1) % NUM_ROWS));
-+		Go(row, TRIGGER_UP_PRESSED, ACTION_HIGHLIGHT_ELEMENT_BY_NAME, RowName((i + num - 1) % num));
-+		Go(row, TRIGGER_DOWN_PRESSED, ACTION_HIGHLIGHT_ELEMENT_BY_NAME, RowName((i + 1) % num));
+-		GoUpAndDown(row, RowName(which, (i + g.num - 1) % g.num), RowName(which, (i + 1) % g.num));
++		GoUpAndDown(row, RowName(which, (i + num - 1) % num), RowName(which, (i + 1) % num));
  		Go(row, TRIGGER_CANCEL_PRESSED, ACTION_SET_ACTIVE_PAGE, DISPLAY);
- 		Go(row, TRIGGER_CANCEL_PRESSED, ACTION_HIGHLIGHT_ELEMENT_BY_NAME, ENTRY);
+ 		Go(row, TRIGGER_CANCEL_PRESSED, ACTION_HIGHLIGHT_ELEMENT_BY_NAME, RowOfPage(which));
  	}
-@@ -221,8 +230,8 @@ MakeOwnPage()
+@@ -189,7 +191,7 @@ MakeOwnPage(int32 which)
  			delete e;
  	}
  	page->m_items.erase(page->m_items.begin() + kept, page->m_items.end());
--	for(cOwnMenuItem *row : rows)
--		page->AddItem(row);
+-	for(int32 i = 0; i < g.num; i++)
 +	for(int32 i = 0; i < num; i++)
-+		page->AddItem(rows[i]);
- 	page->m_name = _STL::string(OWN_PAGE);
- 	page->m_firstItem = _STL::string(RowName(0));
- 	return page;
-@@ -248,6 +257,9 @@ FindOwnText(const char *key)
- 		{ "OWN_FUL", "FULL SCREEN", "PLEIN ECRAN", "VOLLBILD", "SCHERMO INTERO", "PANTALLA COMPLETA" },
- 		{ "OWN_SMO", "SMOOTH", "LISSE", "WEICH", "MORBIDA", "SUAVE" },
- 		{ "OWN_SHA", "SHARP", "NETTE", "SCHARF", "NITIDA", "N\315TIDO" },
-+		{ "OWN_UHD", "HUD ON BOTH SCREENS", "HUD SUR LES DEUX ECRANS", "HUD AUF BEIDEN SCHIRMEN", "HUD SU ENTRAMBI", "HUD EN AMBAS PANTALLAS" },
-+		{ "OWN_TCH", "TOUCH CAMERA SPEED", "VITESSE CAMERA TACTILE", "TOUCH-KAMERATEMPO", "VELOCITA TOUCH", "VELOCIDAD T\301CTIL" },
-+		{ "OWN_T0", "50%" }, { "OWN_T1", "75%" }, { "OWN_T2", "100%" }, { "OWN_T3", "150%" }, { "OWN_T4", "200%" },
- 		{ "OWN_43", "4:3" }, { "OWN_R0", "640 X 448" }, { "OWN_R1", "1280 X 896" },
- 		{ "OWN_30", "30" }, { "OWN_40", "40" }, { "OWN_60", "60" }, { "OWN_90", "90" }, { "OWN_120", "120" },
- 	};
+ 		page->AddItem(rows[i]);
+ 	page->m_name = _STL::string(NameOfPage(which));
+ 	page->m_firstItem = _STL::string(RowName(which, 0));
 diff --git a/src/extras/SecondScreen.cpp b/src/extras/SecondScreen.cpp
 new file mode 100644
 index 0000000..35b07dd
@@ -1311,18 +1301,40 @@ index 0000000..f487e63
 +
 +#endif
 diff --git a/src/extras/Settings.cpp b/src/extras/Settings.cpp
-index d769494..bb27a76 100644
+index b666ca1..eda9503 100644
 --- a/src/extras/Settings.cpp
 +++ b/src/extras/Settings.cpp
-@@ -24,6 +24,8 @@ static struct sSetting {
- 	{ "sharpscaling", "VCS_SHARPSCALING", 0, 0, 1 },
- 	{ "tvsoftening", "VCS_TVSOFTENING", 0, 0, 1 },
- 	{ "colours16bit", "VCS_COLOURS16BIT", 0, 0, 1 },
-+	{ "upperhud", "VCS_UPPERHUD", 0, 0, 1 },
-+	{ "touchspeed", "VCS_TOUCHSPEED", 2, 2, 4 },
+@@ -32,6 +32,8 @@ static struct sSetting {
+ 	{ "tvsoftening", GAME_ENV "TVSOFTENING", 0, 0, 1 },
+ 	{ "colours16bit", GAME_ENV "COLOURS16BIT", 0, 0, 1 },
+ 	{ "ps2resolution", GAME_ENV "PS2RESOLUTION", 0, 0, 1 },
++	{ "upperhud", GAME_ENV "UPPERHUD", 0, 0, 1 },
++	{ "touchspeed", GAME_ENV "TOUCHSPEED", 2, 2, 4 },
  };
  static char gPath[600];
  static bool gRealTime;
+diff --git a/src/extras/graphicsrows.h b/src/extras/graphicsrows.h
+index 8c56606..d8c7e82 100644
+--- a/src/extras/graphicsrows.h
++++ b/src/extras/graphicsrows.h
+@@ -4,7 +4,7 @@
+ #include "types.h"
+ #include "settings.h"
+ enum { FIRST_OWN_PREFERENCE = 100 };	// from here on the numbers are ours, not those of the game
+-enum { OWN_PS2GRAPHICS = FIRST_OWN_PREFERENCE, OWN_FRAMERATE, OWN_RESOLUTION, OWN_SHAPE, OWN_SCALING, OWN_SHADERS, OWN_SOFTENING, OWN_COLOURS16, OWN_GLOW, OWN_FILTER, OWN_PS2RESOLUTION, OWN_TRAILS, OWN_ORIGINAL };
++enum { OWN_PS2GRAPHICS = FIRST_OWN_PREFERENCE, OWN_FRAMERATE, OWN_RESOLUTION, OWN_SHAPE, OWN_SCALING, OWN_SHADERS, OWN_SOFTENING, OWN_COLOURS16, OWN_GLOW, OWN_FILTER, OWN_PS2RESOLUTION, OWN_TRAILS, OWN_UPPERHUD, OWN_TOUCHSPEED, OWN_ORIGINAL };
+ struct sGraphicsRow {
+ 	int32 option;
+ 	const char *label;	// keys of texts, see FindOwnText. nil: one word in the middle that is pressed
+@@ -12,7 +12,7 @@ struct sGraphicsRow {
+ 	eSetting setting;	// NUM_SETTINGS: not simply the value of one
+ 	bool needsPs2;		// dark and without effect while PS2 graphics are off
+ };
+-enum { PAGE_GRAPHICS, PAGE_PS2GRAPHICS, NUM_GRAPHICS_PAGES, MAX_GRAPHICS_ROWS = 10 };
++enum { PAGE_GRAPHICS, PAGE_PS2GRAPHICS, NUM_GRAPHICS_PAGES, MAX_GRAPHICS_ROWS = 10, FIRST_SECOND_ROW = 5 };	// of PAGE_GRAPHICS: from this one on only with a second screen
+ struct sGraphicsPage {
+ 	const char *title, *entry;	// entry: the row that leads there, in the page for the display
+ 	sGraphicsRow rows[MAX_GRAPHICS_ROWS];
 diff --git a/src/extras/secondscreen.h b/src/extras/secondscreen.h
 new file mode 100644
 index 0000000..24e347a
@@ -1376,23 +1388,23 @@ index 0000000..aad207d
 +void CloseTouch();
 +void ReadTouch(Touch *touches);
 diff --git a/src/extras/settings.h b/src/extras/settings.h
-index 6ce2aa9..e21a9ff 100644
+index c24729a..43525a9 100644
 --- a/src/extras/settings.h
 +++ b/src/extras/settings.h
-@@ -13,6 +13,8 @@ enum eSetting {
- 	SETTING_SHARPSCALING,	// 1: pixels with hard edges
+@@ -14,6 +14,8 @@ enum eSetting {
  	SETTING_TVSOFTENING,	// (PS2) neighbouring lines are blended, as the video output does
  	SETTING_COLOURS16BIT,	// (PS2) dithered
+ 	SETTING_PS2RESOLUTION,	// (PS2) drawn with 640 x 448 pixels, whatever SETTING_SCALE says
 +	SETTING_UPPERHUD,	// what the second screen shows is on the first one as well
 +	SETTING_TOUCHSPEED,	// of the camera, on the second screen: TouchSpeed in SecondScreen.cpp
  	NUM_SETTINGS
  };
- enum { RESOLUTION_PS2, RESOLUTION_DOUBLE, RESOLUTION_SCREEN };	// 640 x 448, 1280 x 896, as many pixels as the window has
+ enum { SCALE_HALF, SCALE_THREE_QUARTERS, SCALE_FULL, NUM_SCALES };	// full: as many pixels as are shown
 diff --git a/src/fakersl/Display.cpp b/src/fakersl/Display.cpp
-index 9466fd5..25633db 100644
+index aba96b0..75a1e6b 100644
 --- a/src/fakersl/Display.cpp
 +++ b/src/fakersl/Display.cpp
-@@ -547,6 +547,8 @@ GetSurface(uint32 address, uint32 width, uint32 height, bool make)
+@@ -569,6 +569,8 @@ GetSurface(uint32 address, uint32 width, uint32 height, bool make)
  	return s->surface;
  }
  
@@ -1401,7 +1413,7 @@ index 9466fd5..25633db 100644
  gfx::State
  MakeGfxState(int32 context, uint32 primitive)
  {
-@@ -558,6 +560,10 @@ MakeGfxState(int32 context, uint32 primitive)
+@@ -580,6 +582,10 @@ MakeGfxState(int32 context, uint32 primitive)
  	s.prim = primitive;
  	s.texture = c.texture;
  	s.textureSurface = c.surface;
@@ -1413,10 +1425,10 @@ index 9466fd5..25633db 100644
  	s.target = GetSurface(page << 11, 0, 0, true);
  	if(s.target == nil && width)	// the register was written directly
 diff --git a/src/fakersl/DrawImmediate.cpp b/src/fakersl/DrawImmediate.cpp
-index 0a665f9..13c6f41 100644
+index 661543a..5333cff 100644
 --- a/src/fakersl/DrawImmediate.cpp
 +++ b/src/fakersl/DrawImmediate.cpp
-@@ -119,7 +119,7 @@ AddVertices2D(int32 primitive, uint32 num, const cVertex2D *vertices, const uint
+@@ -156,7 +156,7 @@ AddVertices2D(int32 primitive, uint32 num, const cVertex2D *vertices, const uint
  	const float offsetY = (float)(uint32)(offset >> 32 & 0xFFFF) * (1.0f / 16.0f);
  	float scaleX, scaleY;	// half a pixel of those that are there
  	const uint64 frame = GetGsState().context[context].frame;
@@ -1426,7 +1438,7 @@ index 0a665f9..13c6f41 100644
  	const float originY = inPixels ? -offsetY : 2048 - 224 - 0.5f / scaleY - offsetY;
  	sScreenVertex *out = GetScreenVertices(num);
 diff --git a/src/fakersl/PictureManager.cpp b/src/fakersl/PictureManager.cpp
-index ba1c0f1..563d010 100644
+index 41285b6..673d767 100644
 --- a/src/fakersl/PictureManager.cpp
 +++ b/src/fakersl/PictureManager.cpp
 @@ -4,6 +4,7 @@
@@ -1434,10 +1446,10 @@ index ba1c0f1..563d010 100644
  #include "../extras/picturefiles.h"
  #include "../extras/settings.h"
 +#include "../extras/secondscreen.h"
- #include "preferences.h"
+ #include "gameside.h"
  #include "replay.h"
  
-@@ -193,6 +194,12 @@ NextPicture()
+@@ -220,6 +221,12 @@ NextPicture()
  	FollowWindow();
  	gfx::Surface *drawn = GetPicture(gScreen.drawnPage);
  	ResetGsContexts(gScreen.drawnPage, gScreen.depthPage);
@@ -1451,7 +1463,7 @@ index ba1c0f1..563d010 100644
  	SubmitClear(drawn, (gScreen.clear & CLEAR_COLOUR) != 0, (gScreen.clear & CLEAR_DEPTH) != 0);
  	PlatformShowPicture();
 diff --git a/src/fakersl/Replay.cpp b/src/fakersl/Replay.cpp
-index 6d52945..f0bf963 100644
+index b94d217..d3ad3ad 100644
 --- a/src/fakersl/Replay.cpp
 +++ b/src/fakersl/Replay.cpp
 @@ -82,6 +82,9 @@ void LaterDestroyMesh(gfx::Mesh *mesh) { if(mesh == nil) return; if(gRecording)
@@ -1552,7 +1564,7 @@ index 0f0b48a..380841b 100644
  	SetScissor(1, &rect);
  	FlushState();
 diff --git a/src/renderer/Hud.cpp b/src/renderer/Hud.cpp
-index 1ae26f7..f3f938c 100644
+index 842d618..594d192 100644
 --- a/src/renderer/Hud.cpp
 +++ b/src/renderer/Hud.cpp
 @@ -32,6 +32,7 @@ extern "C" int sprintf(char *str, const char *format, ...);
@@ -1566,22 +1578,22 @@ index 1ae26f7..f3f938c 100644
 @@ -39,7 +40,7 @@ extern uint16 gUString[];
  
  #define PLAYERINFO CWorld::Players[CWorld::PlayerInFocus]
- #define WIDESCREEN (cPreferences::Instance()->GetWidescreen())
+ #define WIDESCREEN WIDE_LAYOUT(cPreferences::Instance()->GetWidescreen())
 -#define SHOWHUD (cPreferences::Instance()->GetShowHud())
 +#define SHOWHUD (cPreferences::Instance()->GetShowHud() && !CSecondScreen::HidesUpperHud())
  struct sWeaponFilenames { const char *name, *mask; };
  sWeaponFilenames WeaponFilenames[NUM_HUD_SPRITES] = {
  	{ "fist", "noMaskNeeded" }, { "brassk", "brasskA" }, { "screw", "screwA" }, { "golf", "golfA" }, { "nightstick", "nightstickA" }, { "knife", "knifeA" },
-@@ -350,7 +351,7 @@ CHud::Draw()
- 				if(!unk_18)
+@@ -353,7 +354,7 @@ CHud::Draw()
  					DrawZoneName();
  				DrawVehicleName();
+ 				REPLAY(HudPlace(1, -1);)
 -				if(m_ClockState == 1 && SHOWHUD)
 +				if(m_ClockState == 1 && cPreferences::Instance()->GetShowHud())
  					DrawTime();
  				m_numClocks = 0;
  				m_numBigCounters = 0;
-@@ -855,7 +856,8 @@ CHud::DrawTime()
+@@ -872,7 +873,8 @@ CHud::DrawTime()
  		DMAudio.PlayFrontEndSound(168, 0);
  	gFreezeSound = 0;
  	sprintf(str, "%02d:%02d", CClock::ms_nGameClockHours, CClock::ms_nGameClockMinutes);
@@ -1591,7 +1603,7 @@ index 1ae26f7..f3f938c 100644
  }
  
  void
-@@ -1448,7 +1450,7 @@ CHud::DrawRadar()
+@@ -1466,7 +1468,7 @@ CHud::DrawRadar()
  	if(!m_bDrawItem[ITEM_RADAR])
  		return;
  	if(RADAR_IS_ON){
@@ -1601,10 +1613,10 @@ index 1ae26f7..f3f938c 100644
  			CRadar::Instance()->DrawMap();
  			CRadar::Instance();
 diff --git a/src/rw/gfx.cpp b/src/rw/gfx.cpp
-index be11e83..61dd368 100644
+index e621c0f..8aad01c 100644
 --- a/src/rw/gfx.cpp
 +++ b/src/rw/gfx.cpp
-@@ -1907,6 +1907,22 @@ GetWindowSize(Word *width, Word *height)
+@@ -1925,6 +1925,22 @@ GetWindowSize(Word *width, Word *height)
  	*width = w; *height = h;
  }
  
@@ -1628,7 +1640,7 @@ index be11e83..61dd368 100644
  bool IsFullscreen() { return gWindow && (SDL_GetWindowFlags(gWindow) & SDL_WINDOW_FULLSCREEN) != 0; }
  }
 diff --git a/src/rw/gfx.h b/src/rw/gfx.h
-index 4ce14f8..5d33d2b 100644
+index 7a0a8eb..6a5f050 100644
 --- a/src/rw/gfx.h
 +++ b/src/rw/gfx.h
 @@ -142,6 +142,9 @@ void SetOutput(const Output &output);	// from the next EndFrame on
@@ -1642,7 +1654,7 @@ index 4ce14f8..5d33d2b 100644
  bool IsFullscreen();
  struct Counters { Word draws, uploads, notSupported, copies, marks, targets, complete; };	// copies: whole pictures; marks: MarkAlpha; targets: changes of the target; complete: draws that the short shaders could not do
 diff --git a/src/skel/SdlWindow.cpp b/src/skel/SdlWindow.cpp
-index b92c1e2..c8bbbba 100644
+index a89be08..2db3e8d 100644
 --- a/src/skel/SdlWindow.cpp
 +++ b/src/skel/SdlWindow.cpp
 @@ -9,6 +9,8 @@
@@ -1659,8 +1671,8 @@ index b92c1e2..c8bbbba 100644
  {
  	sNormalFloats normal;	// also for the threads that SDL and the driver start here
 +	if(SecondScreenWanted()) SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");	// SecondScreen.cpp reads the fingers itself
- #ifdef VCS_EMPTY_DEVICE	// otherwise RslEngineInit opens the window, because the objects of librw need their plugins first
- 	gfx::InitParams params = { "GTA Vice City Stories", 640, 448, nullptr, false };
+ #ifdef LCS_EMPTY_DEVICE	// otherwise RslEngineInit opens the window, because the objects of librw need their plugins first
+ 	gfx::InitParams params = { "GTA", 640, 448, nullptr, false };
  	if(!gfx::Init(params))
 @@ -43,14 +46,20 @@ HandleEvent(const SDL_Event &event)
  	SkelInputEvent(&event);
@@ -1693,486 +1705,3 @@ index b92c1e2..c8bbbba 100644
  	gfx::Shutdown();
  }
  
-diff --git a/vendor/librw/src/CMakeLists.txt b/vendor/librw/src/CMakeLists.txt
-index bcc03be..4b16ca1 100644
---- a/vendor/librw/src/CMakeLists.txt
-+++ b/vendor/librw/src/CMakeLists.txt
-@@ -191,6 +191,7 @@ if(LIBRW_PLATFORM_GL3 AND LIBRW_GL3_VULKAN)
-         vulkan/vkpipe.cpp
-         vulkan/vkimmed.cpp
-         vulkan/vkps2fx.cpp
-+        vulkan/vksecond.cpp
-         vulkan/vkvma.cpp
-         vulkan/vkshader.cpp
-         vulkan/vkastc.cpp
-diff --git a/vendor/librw/src/gl/rwgl3.h b/vendor/librw/src/gl/rwgl3.h
-index a5a562c..11ebe7a 100644
---- a/vendor/librw/src/gl/rwgl3.h
-+++ b/vendor/librw/src/gl/rwgl3.h
-@@ -229,6 +229,11 @@ void setPS2OutputOnly(bool32 only);
- void setPS2Menu(bool32 menu);
- // The rest of this frame is a sharp overlay (HUD), as large as the picture in the window
- void beginPS2Overlay(void);
-+// A second screen (vksecond.cpp), only with RW_VK_SECOND_SCREEN and a device that has one. The size is that of the screen,
-+// 0: there is none. The picture is a camera texture, drawn before the frame is shown and shown with it, unless the
-+// screen is still busy with older ones
-+bool32 secondScreenSize(int32 *width, int32 *height);
-+void showSecondScreen(Raster *raster);
- // PS2 effects over the finished picture (vkps2fx.cpp), with or without the mode above. The game calculates how strong
- // each one is and asks getPS2Effects what the player wants to have; each costs a slow graphics chip time.
- enum
-diff --git a/vendor/librw/src/vulkan/rwvkimpl.h b/vendor/librw/src/vulkan/rwvkimpl.h
-index 92d3d01..3b7f740 100644
---- a/vendor/librw/src/vulkan/rwvkimpl.h
-+++ b/vendor/librw/src/vulkan/rwvkimpl.h
-@@ -34,6 +34,14 @@ enum ShaderId {
- 	SH_NUM
- };
- 
-+// the second screen, vksecond.cpp
-+struct SDL_Window *vkGameWindow(void);
-+const char *vkSecondExtension(void);
-+void vkCloseSecond(void);
-+void vkForgetSecond(Raster *raster);
-+bool vkRecordSecond(VkCommandBuffer cmd, int32 slot, VkSemaphore *wait, VkSemaphore *signal);
-+void vkPresentSecond(void);
-+
- enum { VK_MAX_SHADERS = 128 };	// shader ids fit in 7 bits of the pipeline key
- 
- // Uniforms of a runtime compiled (GL style) shader live in one block at set 0
-diff --git a/vendor/librw/src/vulkan/vkcore.cpp b/vendor/librw/src/vulkan/vkcore.cpp
-index 4e6853c..0c61fc6 100644
---- a/vendor/librw/src/vulkan/vkcore.cpp
-+++ b/vendor/librw/src/vulkan/vkcore.cpp
-@@ -117,21 +117,28 @@ Core::beginCmd(VkCommandBuffer cmd)
- }
- 
- VkResult
--Core::submit(const VkCommandBuffer *cmds, uint32_t numCmds, VkPipelineStageFlags acquired, VkSemaphore signal)
-+Core::submit(const VkCommandBuffer *cmds, uint32_t numCmds, VkPipelineStageFlags acquired, VkSemaphore signal,
-+	VkSemaphore copyWait, VkSemaphore signal2)
- {
- 	VkSubmitInfo si = {};
- 	si.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
- 	si.commandBufferCount = numCmds;
- 	si.pCommandBuffers = cmds;
-+	VkSemaphore waits[2], signals[2];
-+	VkPipelineStageFlags stages[2];
- 	if(acquired){
--		si.waitSemaphoreCount = 1;
--		si.pWaitSemaphores = &frame->acquireSem;
--		si.pWaitDstStageMask = &acquired;
-+		waits[si.waitSemaphoreCount] = frame->acquireSem;
-+		stages[si.waitSemaphoreCount++] = acquired;
- 	}
--	if(signal){
--		si.signalSemaphoreCount = 1;
--		si.pSignalSemaphores = &signal;
-+	if(copyWait){
-+		waits[si.waitSemaphoreCount] = copyWait;
-+		stages[si.waitSemaphoreCount++] = VK_PIPELINE_STAGE_TRANSFER_BIT;
- 	}
-+	if(signal) signals[si.signalSemaphoreCount++] = signal;
-+	if(signal2) signals[si.signalSemaphoreCount++] = signal2;
-+	si.pWaitSemaphores = waits;
-+	si.pWaitDstStageMask = stages;
-+	si.pSignalSemaphores = signals;
- 	VkResult r = vkQueueSubmit(queue, 1, &si, frame->fence);
- 	if(r == VK_SUCCESS)
- 		frame->submitted = true;
-diff --git a/vendor/librw/src/vulkan/vkcore.h b/vendor/librw/src/vulkan/vkcore.h
-index 6ea06d2..4b9e279 100644
---- a/vendor/librw/src/vulkan/vkcore.h
-+++ b/vendor/librw/src/vulkan/vkcore.h
-@@ -99,7 +99,9 @@ struct Core
- 	void freeGarbage(CoreFrame *f);
- 	VkResult beginCmd(VkCommandBuffer cmd);
- 	// The first command buffers run first. acquired: waits for the swapchain image at this stage.
--	VkResult submit(const VkCommandBuffer *cmds, uint32_t numCmds, VkPipelineStageFlags acquired, VkSemaphore signal);
-+	// copyWait: one more to wait for, before copies. signal2: one more to signal.
-+	VkResult submit(const VkCommandBuffer *cmds, uint32_t numCmds, VkPipelineStageFlags acquired, VkSemaphore signal,
-+		VkSemaphore copyWait = VK_NULL_HANDLE, VkSemaphore signal2 = VK_NULL_HANDLE);
- 
- 	// Coherent and mapped
- 	VkResult createBuffer(VkDeviceSize size, VkBufferUsageFlags usage, bool readback, CoreBuffer *out);
-diff --git a/vendor/librw/src/vulkan/vkdevice.cpp b/vendor/librw/src/vulkan/vkdevice.cpp
-index 306f082..502a7db 100644
---- a/vendor/librw/src/vulkan/vkdevice.cpp
-+++ b/vendor/librw/src/vulkan/vkdevice.cpp
-@@ -64,6 +64,12 @@ static struct {
- 	const char *winTitle;
- } win;
- 
-+SDL_Window*
-+vkGameWindow(void)
-+{
-+	return win.window;
-+}
-+
- static void
- addVideoMode(int displayIndex, int modeIndex)
- {
-@@ -469,8 +475,12 @@ submitCmds(bool endOfFrame, bool present)
- 		cmds[numCmds++] = up;
- 		uploadRecording = false;
- 	}
-+	VkSemaphore secondWait = VK_NULL_HANDLE, secondReady = VK_NULL_HANDLE;
-+	bool second = false;
- 	if(cmdRecording){
- 		endPass(endOfFrame);
-+		if(endOfFrame && present)
-+			second = vkRecordSecond(f->cmd, curFrame, &secondWait, &secondReady);
- 		VKCHECK(vkEndCommandBuffer(f->cmd));
- 		cmds[numCmds++] = f->cmd;
- 		cmdRecording = false;
-@@ -481,7 +491,9 @@ submitCmds(bool endOfFrame, bool present)
- 	acquireWaited |= acquired;
- 	VKCHECK(core.submit(cmds, numCmds,
- 		acquired ? VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT : 0,
--		doPresent ? core.display.ready[curImage] : VK_NULL_HANDLE));
-+		doPresent ? core.display.ready[curImage] : VK_NULL_HANDLE, secondWait, secondReady));
-+	if(second)
-+		vkPresentSecond();
- 
- 	if(doPresent){
- 		breakLastFrame = breakThisFrame;
-@@ -1829,6 +1841,11 @@ startVulkan(void)
- 	SDL_Vulkan_GetInstanceExtensions(w, &numExt, nil);
- 	std::vector<const char*> exts(numExt);
- 	SDL_Vulkan_GetInstanceExtensions(w, &numExt, exts.data());
-+	if(const char *second = vkSecondExtension()){
-+		bool there = false;
-+		for(const char *e : exts) there |= strcmp(e, second) == 0;
-+		if(!there) exts.push_back(second);
-+	}
- 	std::vector<const char*> layers;
- 	const char *val = getenv("RW_VK_VALIDATE");
- 	if(val && atoi(val)){
-@@ -2197,6 +2214,7 @@ static int
- stopVulkan(void)
- {
- 	VkDevice dev = vkGlobals.device;
-+	vkCloseSecond();
- 	destroySwapchainResources();
- 	vmaDestroyBuffer(vkGlobals.allocator, vkGlobals.dummyVbuf, vkGlobals.dummyValloc);
- 	core.close();
-diff --git a/vendor/librw/src/vulkan/vkraster.cpp b/vendor/librw/src/vulkan/vkraster.cpp
-index fed96e7..c10889b 100644
---- a/vendor/librw/src/vulkan/vkraster.cpp
-+++ b/vendor/librw/src/vulkan/vkraster.cpp
-@@ -996,6 +996,7 @@ destroyNativeRaster(void *object, int32 offset, int32)
- 	Raster *raster = (Raster*)object;
- 	Gl3Raster *natras = PLUGINOFFSET(Gl3Raster, object, offset);
- 	evictRaster(raster);
-+	vkForgetSecond(raster);
- 	if(natras->vk){
- 		destroyImage(natras->vk);
- 		natras->vk = nil;
-diff --git a/vendor/librw/src/vulkan/vksecond.cpp b/vendor/librw/src/vulkan/vksecond.cpp
-new file mode 100644
-index 0000000..aeb31a2
---- /dev/null
-+++ b/vendor/librw/src/vulkan/vksecond.cpp
-@@ -0,0 +1,302 @@
-+// A second screen (RW_VK_SECOND_SCREEN=1), for handhelds with two panels: the game draws into a camera texture and hands
-+// it over, the frame's submission copies it to a swapchain of its own. It belongs to a second window, on the first display
-+// that the game's window isn't on. RW_VK_SECOND_SCREEN=headless: a headless surface instead, for drivers that know no
-+// display, where a layer shows both pictures.
-+// Never waits: while the screen is still busy with the last pictures, a new one isn't taken.
-+#include <stdio.h>
-+#include <stdlib.h>
-+#include <string.h>
-+#include <vector>
-+
-+#include "../rwbase.h"
-+#include "../rwerror.h"
-+#include "../rwplg.h"
-+#include "../rwpipeline.h"
-+#include "../rwobjects.h"
-+#include "../rwengine.h"
-+
-+#ifdef RW_VULKAN
-+
-+#include <SDL.h>
-+#include <SDL_vulkan.h>
-+
-+#include "rwvkimpl.h"
-+
-+#define PLUGIN_ID 0
-+
-+namespace rw {
-+namespace gl3 {
-+
-+static struct {
-+	bool tried;
-+	SDL_Window *window;
-+	VkSurfaceKHR surface;
-+	VkSwapchainKHR chain;
-+	VkExtent2D extent;
-+	std::vector<VkImage> images;
-+	std::vector<VkSemaphore> ready;		// copied to, one per image
-+	VkSemaphore acquired[VK_NUM_FRAMES];
-+	Raster *wanted;		// for the frame that is recorded now
-+	uint32 image;
-+} second;
-+
-+static bool
-+secondHeadless(void)
-+{
-+	const char *e = getenv("RW_VK_SECOND_SCREEN");
-+	return e && strcmp(e, "headless") == 0;
-+}
-+
-+static bool
-+secondWanted(void)
-+{
-+	const char *e = getenv("RW_VK_SECOND_SCREEN");
-+	return e && (atoi(e) || secondHeadless());
-+}
-+
-+// The instance needs this extension for a headless one. nil: not wanted, or not there
-+const char*
-+vkSecondExtension(void)
-+{
-+	if(!secondHeadless())
-+		return nil;
-+	uint32 n = 0;
-+	vkEnumerateInstanceExtensionProperties(nil, &n, nil);
-+	std::vector<VkExtensionProperties> props(n);
-+	vkEnumerateInstanceExtensionProperties(nil, &n, props.data());
-+	for(VkExtensionProperties &p : props)
-+		if(strcmp(p.extensionName, VK_EXT_HEADLESS_SURFACE_EXTENSION_NAME) == 0)
-+			return VK_EXT_HEADLESS_SURFACE_EXTENSION_NAME;
-+	return nil;
-+}
-+
-+static void
-+destroyChain(void)
-+{
-+	for(VkSemaphore s : second.ready) vkDestroySemaphore(vkGlobals.device, s, nil);
-+	second.ready.clear();
-+	for(VkSemaphore &s : second.acquired){
-+		if(s) vkDestroySemaphore(vkGlobals.device, s, nil);
-+		s = VK_NULL_HANDLE;
-+	}
-+	if(second.chain) vkDestroySwapchainKHR(vkGlobals.device, second.chain, nil);
-+	second.chain = VK_NULL_HANDLE;
-+	second.images.clear();
-+}
-+
-+static bool
-+makeHeadlessSurface(void)
-+{
-+	PFN_vkCreateHeadlessSurfaceEXT create = !vkSecondExtension() ? nil : (PFN_vkCreateHeadlessSurfaceEXT)
-+		vkGetInstanceProcAddr(vkGlobals.instance, "vkCreateHeadlessSurfaceEXT");
-+	if(create == nil)
-+		return false;
-+	VkHeadlessSurfaceCreateInfoEXT hi = {};
-+	hi.sType = VK_STRUCTURE_TYPE_HEADLESS_SURFACE_CREATE_INFO_EXT;
-+	return create(vkGlobals.instance, &hi, nil, &second.surface) == VK_SUCCESS;
-+}
-+
-+static bool
-+makeWindowSurface(void)
-+{
-+	SDL_Window *game = vkGameWindow();
-+	int display = SDL_GetWindowDisplayIndex(game) == 0 ? 1 : 0;
-+	SDL_Rect r;
-+	if(SDL_GetNumVideoDisplays() < 2 || SDL_GetDisplayBounds(display, &r) != 0)
-+		return false;
-+	// the game stays there when the other window is touched, and touches are no mouse
-+	SDL_SetHint(SDL_HINT_VIDEO_MINIMIZE_ON_FOCUS_LOSS, "0");
-+	SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
-+	second.window = SDL_CreateWindow(SDL_GetWindowTitle(game), r.x, r.y, r.w, r.h,
-+		SDL_WINDOW_VULKAN | SDL_WINDOW_BORDERLESS | SDL_WINDOW_FULLSCREEN_DESKTOP | SDL_WINDOW_SKIP_TASKBAR);
-+	if(second.window == nil)
-+		return false;
-+	SDL_RaiseWindow(game);
-+	return SDL_Vulkan_CreateSurface(second.window, vkGlobals.instance, &second.surface);
-+}
-+
-+static bool
-+makeChain(void)
-+{
-+	if(!(secondHeadless() ? makeHeadlessSurface() : makeWindowSurface()))
-+		return false;
-+	VkBool32 can = VK_FALSE;
-+	VkSurfaceCapabilitiesKHR caps;
-+	if(vkGetPhysicalDeviceSurfaceSupportKHR(vkGlobals.physDevice, vkGlobals.queueFamily, second.surface, &can) != VK_SUCCESS || !can ||
-+	   vkGetPhysicalDeviceSurfaceCapabilitiesKHR(vkGlobals.physDevice, second.surface, &caps) != VK_SUCCESS ||
-+	   !(caps.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_DST_BIT))
-+		return false;
-+	uint32 n = 0;
-+	vkGetPhysicalDeviceSurfaceFormatsKHR(vkGlobals.physDevice, second.surface, &n, nil);
-+	std::vector<VkSurfaceFormatKHR> formats(n);
-+	vkGetPhysicalDeviceSurfaceFormatsKHR(vkGlobals.physDevice, second.surface, &n, formats.data());
-+	VkSwapchainCreateInfoKHR sci = {};
-+	sci.sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR;
-+	sci.surface = second.surface;
-+	for(VkSurfaceFormatKHR &f : formats)
-+		if(f.format == VK_FORMAT_B8G8R8A8_UNORM || f.format == VK_FORMAT_R8G8B8A8_UNORM){
-+			sci.imageFormat = f.format;
-+			sci.imageColorSpace = f.colorSpace;
-+			break;
-+		}
-+	if(sci.imageFormat == VK_FORMAT_UNDEFINED)
-+		return false;
-+	sci.minImageCount = caps.minImageCount + 1;
-+	if(caps.maxImageCount && sci.minImageCount > caps.maxImageCount) sci.minImageCount = caps.maxImageCount;
-+	// the size is the screen's; a surface without one takes any and is given the largest
-+	sci.imageExtent = caps.currentExtent.width == 0xFFFFFFFF ? caps.maxImageExtent : caps.currentExtent;
-+	if(caps.currentExtent.width == 0xFFFFFFFF && second.window){
-+		int w, h;
-+		SDL_Vulkan_GetDrawableSize(second.window, &w, &h);
-+		sci.imageExtent.width = w;
-+		sci.imageExtent.height = h;
-+	}
-+	if(sci.imageExtent.width == 0 || sci.imageExtent.height == 0 || sci.imageExtent.width > 4096 || sci.imageExtent.height > 4096)
-+		return false;
-+	sci.imageArrayLayers = 1;
-+	sci.imageUsage = VK_IMAGE_USAGE_TRANSFER_DST_BIT;
-+	sci.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
-+	sci.preTransform = caps.currentTransform;
-+	sci.compositeAlpha = (caps.supportedCompositeAlpha & VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR) ?
-+		VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR : VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR;
-+	sci.presentMode = VK_PRESENT_MODE_FIFO_KHR;
-+	sci.clipped = VK_TRUE;
-+	if(vkCreateSwapchainKHR(vkGlobals.device, &sci, nil, &second.chain) != VK_SUCCESS){
-+		second.chain = VK_NULL_HANDLE;
-+		return false;
-+	}
-+	second.extent = sci.imageExtent;
-+	vkGetSwapchainImagesKHR(vkGlobals.device, second.chain, &n, nil);
-+	second.images.resize(n);
-+	vkGetSwapchainImagesKHR(vkGlobals.device, second.chain, &n, second.images.data());
-+	VkSemaphoreCreateInfo si = {};
-+	si.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
-+	second.ready.resize(n);
-+	for(VkSemaphore &s : second.ready) VKCHECK(vkCreateSemaphore(vkGlobals.device, &si, nil, &s));
-+	for(VkSemaphore &s : second.acquired) VKCHECK(vkCreateSemaphore(vkGlobals.device, &si, nil, &s));
-+	return true;
-+}
-+
-+// The device is idle
-+void
-+vkCloseSecond(void)
-+{
-+	destroyChain();
-+	if(second.surface) vkDestroySurfaceKHR(vkGlobals.instance, second.surface, nil);
-+	second.surface = VK_NULL_HANDLE;
-+	if(second.window) SDL_DestroyWindow(second.window);
-+	second.window = nil;
-+	second.wanted = nil;
-+	second.tried = false;
-+}
-+
-+bool32
-+secondScreenSize(int32 *width, int32 *height)
-+{
-+	if(!second.tried){
-+		second.tried = true;
-+		if(secondWanted() && !makeChain()){
-+			fprintf(stderr, "librw vulkan: no second screen\n");
-+			vkCloseSecond();
-+			second.tried = true;
-+		}
-+		if(second.chain)
-+			fprintf(stderr, "librw vulkan: second screen %ux%u\n", second.extent.width, second.extent.height);
-+	}
-+	if(second.chain == VK_NULL_HANDLE)
-+		return 0;
-+	*width = second.extent.width;
-+	*height = second.extent.height;
-+	return 1;
-+}
-+
-+void
-+showSecondScreen(Raster *raster)
-+{
-+	second.wanted = raster;
-+}
-+
-+void
-+vkForgetSecond(Raster *raster)
-+{
-+	if(second.wanted == raster) second.wanted = nil;
-+}
-+
-+// Copies the picture at the end of the frame's commands, outside a render pass. False: nothing to show
-+bool
-+vkRecordSecond(VkCommandBuffer cmd, int32 slot, VkSemaphore *wait, VkSemaphore *signal)
-+{
-+	Raster *raster = second.wanted;
-+	second.wanted = nil;
-+	if(raster == nil || second.chain == VK_NULL_HANDLE)
-+		return false;
-+	VkRasterData *vr = GETGL3RASTEREXT(raster)->vk;
-+	if(vr == nil || vr->pending || vr->layout != VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL)
-+		return false;
-+	VkResult r = vkAcquireNextImageKHR(vkGlobals.device, second.chain, 0, second.acquired[slot], VK_NULL_HANDLE, &second.image);
-+	if(r != VK_SUCCESS && r != VK_SUBOPTIMAL_KHR)
-+		return false;
-+
-+	VkImageMemoryBarrier b[2] = {};
-+	for(int i = 0; i < 2; i++){
-+		b[i].sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
-+		b[i].srcQueueFamilyIndex = b[i].dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-+		b[i].subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
-+	}
-+	b[0].image = vr->image;
-+	b[0].srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
-+	b[0].dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
-+	b[0].oldLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-+	b[0].newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
-+	b[1].image = second.images[second.image];
-+	b[1].dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
-+	b[1].oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-+	b[1].newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
-+	vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT |
-+		VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nil, 0, nil, 2, b);
-+
-+	VkImageBlit blit = {};
-+	blit.srcSubresource = blit.dstSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
-+	blit.srcOffsets[1] = { (int32)vr->width, (int32)vr->height, 1 };
-+	blit.dstOffsets[1] = { (int32)second.extent.width, (int32)second.extent.height, 1 };
-+	bool same = (uint32)vr->width == second.extent.width && (uint32)vr->height == second.extent.height;
-+	vkCmdBlitImage(cmd, b[0].image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, b[1].image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-+		1, &blit, same ? VK_FILTER_NEAREST : VK_FILTER_LINEAR);
-+
-+	b[0].srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
-+	b[0].dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
-+	b[0].oldLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
-+	b[0].newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-+	b[1].srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
-+	b[1].dstAccessMask = 0;
-+	b[1].oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
-+	b[1].newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
-+	vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT |
-+		VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, 0, 0, nil, 0, nil, 2, b);
-+	*wait = second.acquired[slot];
-+	*signal = second.ready[second.image];
-+	return true;
-+}
-+
-+// After the submission that has the copy
-+void
-+vkPresentSecond(void)
-+{
-+	VkPresentInfoKHR pi = {};
-+	pi.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
-+	pi.waitSemaphoreCount = 1;
-+	pi.pWaitSemaphores = &second.ready[second.image];
-+	pi.swapchainCount = 1;
-+	pi.pSwapchains = &second.chain;
-+	pi.pImageIndices = &second.image;
-+	VkResult r = vkQueuePresentKHR(vkGlobals.queue, &pi);
-+	if(r != VK_SUCCESS && r != VK_SUBOPTIMAL_KHR){
-+		static bool warned;
-+		if(!warned){ fprintf(stderr, "librw vulkan: second screen: %d\n", r); warned = true; }
-+	}
-+}
-+
-+}
-+}
-+
-+#endif

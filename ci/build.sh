@@ -5,7 +5,7 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
 sources=$(realpath "$1") out=$(realpath "$2")
 export PORTS=$sources/PortMaster-Ports CXX=g++
-# The second screen is only in this port
+# What the second screen shows is only in this port (librw can open one)
 git -C "$sources/reVCS" apply "$here/ci/second-screen.patch"
 (cd "$sources/reVCS" && env -u CXX ARM64=1 IN_CONTAINER=1 JOBS="$(nproc)" ./build.sh build-arm64)
 program=$sources/reVCS/build-arm64/reVCS
